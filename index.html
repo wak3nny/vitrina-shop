@@ -326,7 +326,7 @@ const renderCategories = () => {
     btn.addEventListener('click', () => {
       haptic('light'); playClick();
       const el = $('cat-' + btn.dataset.cat);
-      if (el) window.scrollTo({ top: el.offsetTop - $('header').offsetHeight - 8, behavior: 'smooth' });
+      if (el) window.scrollTo({ top: el.offsetTop - $('header')?.offsetHeight || 0 - 8, behavior: 'smooth' });
     });
   });
 };
@@ -393,7 +393,7 @@ const renderProducts = () => {
         pills.forEach(p => p.classList.toggle('active', p.dataset.cat === id));
       }
     });
-  }, { rootMargin: `-${ $('header').offsetHeight + 20 }px 0px -60% 0px`, threshold: 0 });
+  }, { rootMargin: `-${ $('header')?.offsetHeight || 0 + 20 }px 0px -60% 0px`, threshold: 0 });
   sections.forEach(s => io.observe(s));
 };
 
