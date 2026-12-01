@@ -757,5 +757,70 @@ document.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('click', () => { getAudio()?.resume?.(); }, { once: true });
 });
 </script>
+<script>
+(async function fixShowcaseVisuals() {
+  try {
+    const slug = new URLSearchParams(window.location.search).get('shop') || (typeof DEFAULT_SHOP_SLUG !== 'undefined' ? DEFAULT_SHOP_SLUG : 'demo');
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/shops?slug=eq.${slug}&select=*&limit=1`, {
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY }
+    });
+    const [s] = await res.json();
+    if (!s) return;
+
+    // Снимаем блокировку с внешних .jpg (Pinterest, Яндекс и др.)
+    const unlockImages = () => {
+      document.querySelectorAll('img').forEach(img => {
+        if (img.referrerPolicy !== 'no-referrer') {
+          img.referrerPolicy = 'no-referrer';
+          if (img.src) { const u = img.src; img.src = ''; img.src = u; }
+        }
+      });
+    };
+    unlockImages();
+    new MutationObserver(unlockImages).observe(document.body, { childList: true, subtree: true });
+
+    const bg = s.bg_color || '#ffffff';
+    const primary = s.primary_color || '#18181b';
+    const btnText = s.button_text_color || '#ffffff';
+
+    const hex = bg.replace('#', '');
+    const r = parseInt(hex.substr(0, 2), 16) || 0;
+    const g = parseInt(hex.substr(2, 2), 16) || 0;
+    const b = parseInt(hex.substr(4, 2), 16) || 0;
+    const isLight = ((r * 299 + g * 587 + b * 114) / 1000) > 140;
+
+    const textMain = isLight ? '#09090b' : '#f4f4f5';
+    const textMuted = isLight ? '#52525b' : '#a1a1aa';
+    const cardBg = isLight ? '#ffffff' : '#18181b';
+    const pillBg = isLight ? '#f4f4f5' : '#27272a';
+    const borderCol = isLight ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.1)';
+
+    const style = document.createElement('style');
+    style.innerHTML = `
+      html, body { background-color: ${bg} !important; color: ${textMain} !important; }
+      header {
+        background-color: ${isLight ? 'rgba(255,255,255,0.9)' : 'rgba(9,9,11,0.9)'} !important;
+        backdrop-filter: blur(16px) !important;
+        border-bottom: 1px solid ${borderCol} !important;
+        color: ${textMain} !important;
+      }
+      header h1, header h2, header .font-bold, header .font-semibold { color: ${textMain} !important; }
+      header p, header span, header .text-zinc-400, header .text-slate-400 { color: ${textMuted} !important; }
+      header a, header button {
+        background-color: ${pillBg} !important;
+        color: ${textMain} !important;
+        border: 1px solid ${borderCol} !important;
+      }
+      header svg { stroke: ${textMain} !important; color: ${textMain} !important; }
+      main .grid > div, #productsGrid > div, #products-grid > div {
+        background-color: ${cardBg} !important;
+        border: 1px solid ${borderCol} !important;
+        color: ${textMain} !important;
+      }
+    `;
+    document.head.appendChild(style);
+  } catch (e) { console.warn(e); }
+})();
+</script>
 </body>
 </html>
