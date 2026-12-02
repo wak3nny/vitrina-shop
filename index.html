@@ -55,7 +55,7 @@
   .fade-in { animation: fadeIn 0.4s ease both; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
   .img-container { aspect-ratio: var(--aspect); background: rgba(255,255,255,0.03); position: relative; overflow: hidden; }
-  .img-container img { width: 100%; height: 100%; object-fit: var(--fit); transition: transform 0.3s; }
+  .img-container img, .img-container video { width: 100%; height: 100%; object-fit: var(--fit); transition: transform 0.3s; }
   .img-container:active img { transform: scale(1.03); }
   .toggle { position: relative; width: 44px; height: 24px; background: rgba(255,255,255,0.1); border-radius: 99px; cursor: pointer; transition: background 0.2s; }
   .toggle.on { background: var(--primary); }
@@ -64,6 +64,11 @@
 </style>
 </head>
 <body class="pb-32">
+
+<div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] glass-strong px-4 py-2 rounded-full text-sm font-medium opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="text-green-400"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+  <span id="toastText">Уведомление</span>
+</div>
 
 <header class="sticky top-0 z-40 glass-strong">
   <div class="px-4 pt-4 pb-3 flex items-start justify-between gap-3">
@@ -78,7 +83,7 @@
           <span id="shopAddress">...</span>
         </div>
         <div class="flex gap-2 mt-2">
-          <a id="btnCall" href="#" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs font-medium">
+          <a id="btnCall" href="#" class="hidden flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass text-xs font-medium cursor-pointer">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             Позвонить
           </a>
@@ -92,6 +97,9 @@
     <div class="flex flex-col gap-2 shrink-0">
       <button id="wheelBtn" class="hidden w-10 h-10 rounded-xl glass flex items-center justify-center">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
+      </button>
+      <button id="profileBtn" class="w-10 h-10 rounded-xl glass flex items-center justify-center shrink-0">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
       </button>
       <button id="soundBtn" class="w-10 h-10 rounded-xl glass flex items-center justify-center">
         <svg id="soundIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -118,11 +126,9 @@
 <div id="productSheet" class="sheet fixed bottom-0 left-0 right-0 z-50 glass-strong rounded-t-3xl max-h-[85vh] flex flex-col">
   <div class="w-12 h-1.5 bg-white/20 rounded-full mx-auto mt-3 mb-1"></div>
   <div class="flex-1 overflow-y-auto p-4 space-y-4">
-    <div class="img-container rounded-2xl" id="sheetImgContainer">
-      <img id="sheetImg" src="" alt="" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-      <div class="absolute inset-0 items-center justify-center hidden text-[var(--text-dim)]">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-      </div>
+    <div class="img-container rounded-2xl relative">
+      <div id="sheetGallery" class="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide w-full h-full"></div>
+      <div id="sheetIndicators" class="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5"></div>
     </div>
     <div>
       <h2 id="sheetTitle" class="text-2xl font-bold"></h2>
@@ -148,6 +154,22 @@
   </div>
   <div class="flex-1 overflow-y-auto p-4 space-y-4">
     <div id="cartItems" class="space-y-3"></div>
+    
+    <div id="deliveryProgressBlock" class="hidden space-y-2">
+      <div class="flex justify-between text-xs text-[var(--text-dim)]">
+        <span>Прогресс доставки</span>
+        <span id="progressText"></span>
+      </div>
+      <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-[var(--primary)] transition-all duration-500" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div id="upsellBlock" class="hidden space-y-2">
+      <div class="text-sm font-medium text-[var(--text-dim)]">Рекомендуем к заказу</div>
+      <div id="upsellList" class="flex gap-3 overflow-x-auto scrollbar-hide pb-2"></div>
+    </div>
+
     <div class="glass rounded-2xl p-4 space-y-3">
       <div class="text-sm text-[var(--text-dim)]">Промокод</div>
       <div class="flex gap-2">
@@ -186,13 +208,25 @@
   </div>
 </div>
 
+<div id="profileSheet" class="sheet fixed bottom-0 left-0 right-0 z-50 glass-strong rounded-t-3xl max-h-[92vh] flex flex-col">
+  <div class="p-4 border-b border-white/10 flex items-center justify-between">
+    <div class="font-semibold text-lg">История заказов</div>
+    <button id="profileClose" class="w-8 h-8 rounded-full glass flex items-center justify-center">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="flex-1 overflow-y-auto p-4 space-y-4" id="profileOrdersList">
+    <div class="text-center py-8 text-[var(--text-dim)]">Загрузка...</div>
+  </div>
+</div>
+
 <div id="wheelModalBg" class="fixed inset-0 z-50 modal-bg hidden flex items-center justify-center p-4">
   <div id="wheelModal" class="modal glass-strong rounded-3xl p-6 w-full max-w-sm relative">
     <button id="wheelClose" class="absolute top-3 right-3 w-8 h-8 rounded-full glass flex items-center justify-center">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
     <div class="text-center mb-4">
-      <div class="text-xl font-bold">Бонусы</div>
+      <div id="wheelTitle" class="text-xl font-bold">Бонусы</div>
       <div class="text-sm text-[var(--text-dim)]">Испытайте удачу</div>
     </div>
     <div class="relative flex justify-center items-center">
@@ -232,7 +266,17 @@ const WORKER_URL = 'https://aetznhrnitxvaydvawxs.supabase.co/functions/v1/shop-a
 const DEFAULT_SHOP_SLUG = 'demo';
 
 const tg = window.Telegram?.WebApp;
-if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#09090b'); tg.setBackgroundColor('#09090b'); } catch(e){} }
+let tgId = null;
+let clientUid = localStorage.getItem('client_uid') || crypto.randomUUID();
+localStorage.setItem('client_uid', clientUid);
+
+if (tg) { 
+  try { 
+    tg.ready(); tg.expand(); tg.setHeaderColor('#09090b'); tg.setBackgroundColor('#09090b'); 
+    tgId = tg.initDataUnsafe?.user?.id?.toString();
+  } catch(e){} 
+}
+
 const haptic = (t='light') => { try { tg?.HapticFeedback?.impactOccurred(t); } catch(e){} };
 const hapticNotify = (t='success') => { try { tg?.HapticFeedback?.notificationOccurred(t); } catch(e){} };
 
@@ -244,15 +288,21 @@ const sbFetch = async (endpoint) => {
 };
 
 const state = {
-  shop: null, categories: [], products: [], cart: new Map(),
+  shop: null, categories: [], products: [], cart: [],
   promo: null, deliveryType: 'delivery', soundOn: true,
-  currentProduct: null,
+  currentProduct: null, tgId: tgId, clientUid: clientUid, orderCount: 0,
   wheel: { angle: 0, velocity: 0, spinning: false, lastSeg: -1, particles: [], rafId: null, sectors: [] }
 };
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => new Intl.NumberFormat('ru-RU').format(Math.round(n || 0)) + ' ₽';
 const getSlug = () => new URLSearchParams(location.search).get('shop') || DEFAULT_SHOP_SLUG;
+
+const showToast = (msg) => {
+  $('toastText').textContent = msg;
+  $('toast').classList.remove('opacity-0', 'pointer-events-none');
+  setTimeout(() => $('toast').classList.add('opacity-0', 'pointer-events-none'), 2000);
+};
 
 // Audio
 let audioCtx = null;
@@ -304,13 +354,25 @@ const applyTheme = (shop) => {
   if (shop.logo_url) {
     logo.innerHTML = `<img src="${shop.logo_url}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.innerHTML='<svg width=\\'24\\' height=\\'24\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.75\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'4\\'/></svg>'" />`;
   }
-  if (shop.phone) { $('btnCall').href = `tel:${shop.phone}`; $('btnCall').classList.remove('hidden'); }
+  if (shop.phone) { 
+    const cleanPhone = shop.phone.replace(/[^0-9+]/g, '');
+    $('btnCall').href = `tel:${cleanPhone}`; 
+    $('btnCall').classList.remove('hidden');
+    $('btnCall').onclick = (e) => {
+      e.preventDefault();
+      navigator.clipboard.writeText(shop.phone).then(() => {
+        showToast('Номер скопирован');
+        haptic('light');
+      }).catch(() => {
+        window.location.href = `tel:${cleanPhone}`;
+      });
+    };
+  }
   if (shop.tg_contact) { 
     const tgUser = shop.tg_contact.replace('@','');
     $('btnTg').href = `https://t.me/${tgUser}`; 
     $('btnTg').classList.remove('hidden'); 
   }
-  if (shop.wheel_enabled !== false) $('wheelBtn').classList.remove('hidden');
   document.title = shop.name || 'Магазин';
 };
 
@@ -326,7 +388,7 @@ const renderCategories = () => {
     btn.addEventListener('click', () => {
       haptic('light'); playClick();
       const el = $('cat-' + btn.dataset.cat);
-      if (el) window.scrollTo({ top: el.offsetTop - $('header')?.offsetHeight || 0 - 8, behavior: 'smooth' });
+      if (el) window.scrollTo({ top: el.offsetTop - ($('header')?.offsetHeight || 0) - 8, behavior: 'smooth' });
     });
   });
 };
@@ -350,7 +412,8 @@ const renderProducts = () => {
       <h2 class="text-lg font-bold px-1">${cat.name}</h2>
       <div class="grid ${layout} gap-3">
         ${prods.map(p => {
-          const qty = state.cart.get(p.id)?.quantity || 0;
+          const cartItem = state.cart.find(i => i.id === p.id);
+          const qty = cartItem ? cartItem.quantity : 0;
           return `<div class="glass rounded-2xl overflow-hidden cursor-pointer group" onclick="openProduct('${p.id}')">
             <div class="img-container">
               ${p.image_url ? `<img src="${p.image_url}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />` : ''}
@@ -393,7 +456,7 @@ const renderProducts = () => {
         pills.forEach(p => p.classList.toggle('active', p.dataset.cat === id));
       }
     });
-  }, { rootMargin: `-${ $('header')?.offsetHeight || 0 + 20 }px 0px -60% 0px`, threshold: 0 });
+  }, { rootMargin: `-${ ($('header')?.offsetHeight || 0) + 20 }px 0px -60% 0px`, threshold: 0 });
   sections.forEach(s => io.observe(s));
 };
 
@@ -406,11 +469,38 @@ window.openProduct = (id) => {
   $('sheetWeight').textContent = p.weight_or_volume || '';
   $('sheetDesc').textContent = p.description || 'Описание отсутствует';
   $('sheetPrice').textContent = fmt(p.price);
-  const img = $('sheetImg');
-  img.src = p.image_url || '';
-  img.style.display = p.image_url ? 'block' : 'none';
-  img.nextElementSibling.style.display = p.image_url ? 'none' : 'flex';
   
+  const media = [];
+  if (p.video_url) media.push({ type: 'video', src: p.video_url });
+  if (p.images && Array.isArray(p.images)) {
+    p.images.slice(0, 6).forEach(img => media.push({ type: 'image', src: img }));
+  } else if (p.image_url) {
+    media.push({ type: 'image', src: p.image_url });
+  }
+
+  const gallery = $('sheetGallery');
+  gallery.innerHTML = media.map((m, i) => `
+    <div class="snap-center shrink-0 w-full h-full flex items-center justify-center bg-black/20 relative">
+      ${m.type === 'video' 
+        ? `<video src="${m.src}" autoplay muted loop playsinline class="w-full h-full object-cover"></video>`
+        : `<img src="${m.src}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+           <div class="absolute inset-0 items-center justify-center hidden text-[var(--text-dim)]">
+             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+           </div>`
+      }
+    </div>
+  `).join('') + (media.length === 0 ? `<div class="snap-center shrink-0 w-full h-full flex items-center justify-center text-[var(--text-dim)]"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div>` : '');
+
+  const indicators = $('sheetIndicators');
+  indicators.innerHTML = media.map((_, i) => `<div class="w-2 h-2 rounded-full bg-white/30 transition-all ${i === 0 ? 'bg-[var(--primary)] w-4' : ''}"></div>`).join('');
+
+  gallery.onscroll = () => {
+    const idx = Math.round(gallery.scrollLeft / gallery.clientWidth);
+    Array.from(indicators.children).forEach((dot, i) => {
+      dot.className = `w-2 h-2 rounded-full transition-all ${i === idx ? 'bg-[var(--primary)] w-4' : 'bg-white/30'}`;
+    });
+  };
+
   $('sheetBackdrop').classList.remove('hidden');
   requestAnimationFrame(() => {
     $('sheetBackdrop').style.opacity = '1';
@@ -434,33 +524,75 @@ $('sheetAddBtn').addEventListener('click', () => {
 $('sheetBackdrop').addEventListener('click', closeProductSheet);
 
 // Cart Logic
+const getSelectedCartItems = () => state.cart.filter(i => i.selected);
+
+const cartSubtotal = () => { 
+  let s = 0; 
+  getSelectedCartItems().forEach(i => {
+    const p = state.products.find(x => x.id === i.id);
+    if (p) s += p.price * i.quantity;
+  }); 
+  return s; 
+};
+
+const cartCount = () => { 
+  let c = 0; 
+  getSelectedCartItems().forEach(i => c += i.quantity); 
+  return c; 
+};
+
+const saveCart = () => {
+  const slug = state.shop?.slug || getSlug();
+  localStorage.setItem(`cart_${slug}`, JSON.stringify(state.cart));
+};
+
 window.addToCart = (id) => {
   const p = state.products.find(x => x.id === id);
   if (!p) return;
-  const ex = state.cart.get(id);
-  if (ex) ex.quantity += 1; else state.cart.set(id, { product: p, quantity: 1 });
+  const ex = state.cart.find(i => i.id === id);
+  if (ex) {
+    ex.quantity += 1;
+    ex.selected = true;
+  } else {
+    state.cart.push({ id, quantity: 1, selected: true });
+  }
+  saveCart();
   haptic('light'); playAdd();
   updateCartUI(); renderProducts();
 };
 
 window.changeQty = (id, delta) => {
-  const item = state.cart.get(id);
+  const item = state.cart.find(i => i.id === id);
   if (!item) return;
   item.quantity += delta;
-  if (item.quantity <= 0) state.cart.delete(id);
+  if (item.quantity <= 0) {
+    state.cart = state.cart.filter(i => i.id !== id);
+  } else {
+    item.selected = true;
+  }
+  saveCart();
   haptic('light'); playClick();
   updateCartUI(); renderProducts();
 };
 
-const cartSubtotal = () => { let s=0; state.cart.forEach(i => s += i.product.price * i.quantity); return s; };
-const cartCount = () => { let c=0; state.cart.forEach(i => c += i.quantity); return c; };
+window.toggleCartItem = (id, checked) => {
+  const item = state.cart.find(i => i.id === id);
+  if (item) {
+    item.selected = checked;
+    saveCart();
+    updateCartUI();
+  }
+};
 
 const updateCartUI = () => {
-  const count = cartCount();
-  if (count > 0) {
+  const totalCount = state.cart.reduce((sum, i) => sum + i.quantity, 0);
+  const selectedCount = cartCount();
+  const total = cartSubtotal();
+  
+  if (totalCount > 0) {
     $('cartFloat').classList.remove('hidden');
-    $('cartCount').textContent = count;
-    $('cartTotal').textContent = fmt(cartSubtotal());
+    $('cartCount').textContent = selectedCount > 0 ? selectedCount : totalCount;
+    $('cartTotal').textContent = total > 0 ? fmt(total) : 'Выберите товары';
   } else {
     $('cartFloat').classList.add('hidden');
   }
@@ -469,29 +601,34 @@ const updateCartUI = () => {
 
 const renderCartSheet = () => {
   const items = $('cartItems');
-  if (state.cart.size === 0) {
+  if (state.cart.length === 0) {
     items.innerHTML = `<div class="text-center py-8 text-[var(--text-dim)]">Корзина пуста</div>`;
   } else {
-    items.innerHTML = Array.from(state.cart.values()).map(({ product, quantity }) => `
-      <div class="glass rounded-2xl p-3 flex items-center gap-3">
-        <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/20 shrink-0 img-container">
-          ${product.image_url ? `<img src="${product.image_url}" onerror="this.style.display='none'" />` : ''}
+    items.innerHTML = state.cart.map(({ id, quantity, selected }) => {
+      const product = state.products.find(x => x.id === id);
+      if (!product) return '';
+      return `
+        <div class="glass rounded-2xl p-3 flex items-center gap-3">
+          <input type="checkbox" ${selected ? 'checked' : ''} onchange="toggleCartItem('${id}', this.checked)" class="w-5 h-5 rounded accent-[var(--primary)]" />
+          <div class="w-16 h-16 rounded-xl overflow-hidden bg-black/20 shrink-0 img-container">
+            ${product.image_url ? `<img src="${product.image_url}" onerror="this.style.display='none'" />` : ''}
+          </div>
+          <div class="flex-1 min-w-0">
+            <div class="font-medium text-sm truncate">${product.title}</div>
+            <div class="text-xs text-[var(--text-dim)]">${fmt(product.price)}</div>
+          </div>
+          <div class="flex items-center gap-2 glass rounded-xl p-1">
+            <button onclick="changeQty('${id}', -1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-dim)]">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+            <span class="text-sm font-semibold w-4 text-center">${quantity}</span>
+            <button onclick="changeQty('${id}', 1)" class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: var(--primary); color: var(--primary-text);">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="flex-1 min-w-0">
-          <div class="font-medium text-sm truncate">${product.title}</div>
-          <div class="text-xs text-[var(--text-dim)]">${fmt(product.price)}</div>
-        </div>
-        <div class="flex items-center gap-2 glass rounded-xl p-1">
-          <button onclick="changeQty('${product.id}', -1)" class="w-7 h-7 rounded-lg flex items-center justify-center text-[var(--text-dim)]">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-          <span class="text-sm font-semibold w-4 text-center">${quantity}</span>
-          <button onclick="changeQty('${product.id}', 1)" class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: var(--primary); color: var(--primary-text);">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-        </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   const subtotal = cartSubtotal();
@@ -500,9 +637,50 @@ const renderCartSheet = () => {
   
   let delivery = 0;
   const shop = state.shop;
-  if (state.deliveryType === 'delivery' && shop) {
-    delivery = (shop.free_delivery_from && subtotal >= shop.free_delivery_from) ? 0 : (shop.delivery_fee || 0);
+  let progress = 0;
+  let progressText = '';
+
+  if (shop && state.deliveryType === 'delivery' && shop.free_delivery_from) {
+    if (subtotal >= shop.free_delivery_from) {
+      delivery = 0;
+      progress = 100;
+      progressText = 'Бесплатная доставка активирована!';
+    } else {
+      delivery = shop.delivery_fee || 0;
+      progress = (subtotal / shop.free_delivery_from) * 100;
+      progressText = `До бесплатной доставки осталось ${fmt(shop.free_delivery_from - subtotal)}`;
+    }
+    $('deliveryProgressBlock').classList.remove('hidden');
+    $('progressBar').style.width = `${progress}%`;
+    $('progressText').textContent = progressText;
+  } else {
+    $('deliveryProgressBlock').classList.add('hidden');
+    if (state.deliveryType === 'delivery' && shop) {
+      delivery = shop.delivery_fee || 0;
+    }
   }
+
+  const upsellProducts = state.products.filter(p => p.is_upsell && !state.cart.some(c => c.id === p.id)).slice(0, 5);
+  if (upsellProducts.length > 0) {
+    $('upsellBlock').classList.remove('hidden');
+    $('upsellList').innerHTML = upsellProducts.map(p => `
+      <div class="glass rounded-xl p-2 min-w-[140px] flex flex-col gap-2">
+        <div class="w-full aspect-square rounded-lg overflow-hidden bg-black/20 img-container">
+          ${p.image_url ? `<img src="${p.image_url}" class="w-full h-full object-cover" />` : ''}
+        </div>
+        <div class="text-xs font-medium line-clamp-2">${p.title}</div>
+        <div class="flex items-center justify-between mt-auto">
+          <div class="text-xs font-bold">${fmt(p.price)}</div>
+          <button onclick="addToCart('${p.id}')" class="w-7 h-7 rounded-lg flex items-center justify-center" style="background: var(--primary); color: var(--primary-text);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    `).join('');
+  } else {
+    $('upsellBlock').classList.add('hidden');
+  }
+
   const total = Math.max(0, subtotal - discount + delivery);
 
   $('sumSubtotal').textContent = fmt(subtotal);
@@ -585,27 +763,43 @@ $('promoApply').addEventListener('click', async () => {
 
 // Checkout
 $('checkoutBtn').addEventListener('click', async () => {
-  if (state.cart.size === 0) return;
+  const selectedItems = getSelectedCartItems();
+  if (selectedItems.length === 0) {
+    hapticNotify('error'); alert('Выберите товары в корзине'); return;
+  }
   const name = $('custName').value.trim(), phone = $('custPhone').value.trim(), address = $('custAddress').value.trim(), comment = $('custComment').value.trim();
   if (!name || !phone || (state.deliveryType === 'delivery' && !address)) {
     hapticNotify('error'); alert('Заполните обязательные поля'); return;
   }
   const btn = $('checkoutBtn'); btn.disabled = true; btn.textContent = 'Отправка...';
-  const items = Array.from(state.cart.values()).map(({ product, quantity }) => ({ id: product.id, quantity }));
+  const items = selectedItems.map(({ id, quantity }) => ({ id, quantity }));
   try {
     const res = await fetch(`${WORKER_URL}/api/order`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ shopSlug: getSlug(), initData: tg?.initData || '', items, customer: { name, phone, deliveryType: state.deliveryType, address, comment }, promocode: state.promo?.code || null })
+      body: JSON.stringify({ 
+        shopSlug: getSlug(), 
+        initData: tg?.initData || '', 
+        items, 
+        customer: { name, phone, deliveryType: state.deliveryType, address, comment }, 
+        promocode: state.promo?.code || null,
+        tgUserId: state.tgId || null,
+        clientUid: state.clientUid || null
+      })
     });
     const data = await res.json();
     if (data.success) {
       hapticNotify('success'); playSuccess();
-      state.cart.clear(); state.promo = null;
+      state.cart = state.cart.filter(i => !i.selected);
+      saveCart();
+      state.promo = null;
       $('promoInput').value = ''; $('promoStatus').textContent = '';
       $('custName').value = ''; $('custPhone').value = ''; $('custAddress').value = ''; $('custComment').value = '';
       closeCart(); updateCartUI(); renderProducts();
       $('successModalBg').classList.remove('hidden');
       requestAnimationFrame(() => $('successModal').classList.add('open'));
+      
+      state.orderCount += 1;
+      checkWheelEligibility();
     } else {
       hapticNotify('error'); alert('Ошибка: ' + (data.error || 'Не удалось оформить'));
     }
@@ -618,7 +812,124 @@ $('successClose').addEventListener('click', () => {
   setTimeout(() => $('successModalBg').classList.add('hidden'), 250);
 });
 
+// Profile
+const openProfile = async () => {
+  $('sheetBackdrop').classList.remove('hidden');
+  requestAnimationFrame(() => {
+    $('sheetBackdrop').style.opacity = '1';
+    $('profileSheet').classList.add('open');
+  });
+  
+  const list = $('profileOrdersList');
+  list.innerHTML = `<div class="text-center py-8 text-[var(--text-dim)]">Загрузка...</div>`;
+  
+  try {
+    let query = `orders?shop_id=eq.${state.shop.id}&order=created_at.desc`;
+    if (state.tgId && state.clientUid) {
+      query += `&or=(tg_user_id.eq.${state.tgId},client_uid.eq.${state.clientUid})`;
+    } else if (state.tgId) {
+      query += `&tg_user_id=eq.${state.tgId}`;
+    } else if (state.clientUid) {
+      query += `&client_uid=eq.${state.clientUid}`;
+    } else {
+      list.innerHTML = `<div class="text-center py-8 text-[var(--text-dim)]">Нет данных для отображения</div>`;
+      return;
+    }
+    
+    const orders = await sbFetch(query);
+    if (!orders || orders.length === 0) {
+      list.innerHTML = `<div class="text-center py-8 text-[var(--text-dim)]">Заказов пока нет</div>`;
+      return;
+    }
+    
+    list.innerHTML = orders.map(o => {
+      const items = o.items || [];
+      const total = o.total || 0;
+      const status = o.status || 'Новый';
+      const date = new Date(o.created_at).toLocaleDateString('ru-RU');
+      return `
+        <div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center">
+            <div class="text-sm font-bold">Заказ от ${date}</div>
+            <div class="text-xs px-2 py-1 rounded-lg bg-white/10">${status}</div>
+          </div>
+          <div class="text-xs text-[var(--text-dim)] space-y-1">
+            ${items.slice(0, 3).map(i => {
+              const p = state.products.find(x => x.id === i.id);
+              return `<div>${p ? p.title : 'Товар'} × ${i.quantity}</div>`;
+            }).join('')}
+            ${items.length > 3 ? `<div>и ещё ${items.length - 3}...</div>` : ''}
+          </div>
+          <div class="flex justify-between items-center pt-2 border-t border-white/10">
+            <div class="font-bold">${fmt(total)}</div>
+            <button onclick="repeatOrder(${JSON.stringify(items).replace(/"/g, '&quot;')})" class="btn-primary px-4 py-2 rounded-xl text-sm font-semibold">
+              Повторить заказ
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch(e) {
+    list.innerHTML = `<div class="text-center py-8 text-red-400">Ошибка загрузки</div>`;
+  }
+};
+
+window.repeatOrder = (items) => {
+  items.forEach(i => {
+    const existing = state.cart.find(c => c.id === i.id);
+    if (existing) {
+      existing.quantity += i.quantity;
+      existing.selected = true;
+    } else {
+      state.cart.push({ id: i.id, quantity: i.quantity, selected: true });
+    }
+  });
+  saveCart();
+  updateCartUI();
+  renderProducts();
+  closeProfile();
+  openCart();
+  showToast('Товары добавлены в корзину');
+  haptic('success');
+};
+
+const closeProfile = () => {
+  $('profileSheet').classList.remove('open');
+  $('sheetBackdrop').style.opacity = '0';
+  setTimeout(() => $('sheetBackdrop').classList.add('hidden'), 300);
+};
+
+$('profileBtn').addEventListener('click', () => { haptic('light'); playClick(); openProfile(); });
+$('profileClose').addEventListener('click', closeProfile);
+
 // Wheel
+const checkWheelEligibility = () => {
+  const shop = state.shop;
+  if (!shop || shop.wheel_enabled === false) {
+    $('wheelBtn').classList.add('hidden');
+    return;
+  }
+  
+  let showWheel = false;
+  const mode = shop.wheel_mode || 'always';
+  
+  if (mode === 'always') {
+    showWheel = true;
+  } else if (mode === 'first_order') {
+    showWheel = state.orderCount === 0;
+  } else if (mode === 'every_n') {
+    const n = shop.wheel_every_n || 1;
+    showWheel = state.orderCount > 0 && state.orderCount % n === 0;
+  }
+
+  if (showWheel) {
+    $('wheelBtn').classList.remove('hidden');
+    $('wheelTitle').textContent = shop.wheel_title || 'Бонусы';
+  } else {
+    $('wheelBtn').classList.add('hidden');
+  }
+};
+
 const initWheel = () => {
   const shop = state.shop;
   state.wheel.sectors = (shop?.wheel_sectors && shop.wheel_sectors.length > 0) ? shop.wheel_sectors : [
@@ -741,15 +1052,45 @@ document.addEventListener('DOMContentLoaded', async () => {
       $('shopName').textContent = 'Не найден'; return;
     }
     state.shop = shops[0];
+    
+    const savedCart = localStorage.getItem(`cart_${state.shop.slug}`);
+    if (savedCart) {
+      try { state.cart = JSON.parse(savedCart); } catch(e) { state.cart = []; }
+    }
+    
     applyTheme(state.shop);
+    
+    let orderCount = 0;
+    if (state.tgId || state.clientUid) {
+      try {
+        let query = `orders?shop_id=eq.${state.shop.id}&order=created_at.desc`;
+        if (state.tgId && state.clientUid) {
+          query += `&or=(tg_user_id.eq.${state.tgId},client_uid.eq.${state.clientUid})`;
+        } else if (state.tgId) {
+          query += `&tg_user_id=eq.${state.tgId}`;
+        } else if (state.clientUid) {
+          query += `&client_uid=eq.${state.clientUid}`;
+        }
+        const orders = await sbFetch(query);
+        orderCount = orders ? orders.length : 0;
+      } catch(e) { console.warn('Order count fetch failed', e); }
+    }
+    state.orderCount = orderCount;
+    
     const [cats, prods] = await Promise.all([
       sbFetch(`categories?shop_id=eq.${state.shop.id}&select=*&order=sort_order.asc`),
       sbFetch(`products?shop_id=eq.${state.shop.id}&select=*`)
     ]);
     state.categories = cats || [];
     state.products = prods || [];
-    renderCategories(); renderProducts(); updateCartUI();
-    initWheel(); wheelLoop();
+    
+    renderCategories(); 
+    renderProducts(); 
+    updateCartUI();
+    
+    checkWheelEligibility();
+    initWheel(); 
+    wheelLoop();
   } catch (e) {
     $('productsContainer').innerHTML = `<div class="text-center py-16 text-red-400">Ошибка загрузки: ${e.message}</div>`;
   }
@@ -767,7 +1108,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const [s] = await res.json();
     if (!s) return;
 
-    // Снимаем блокировку с внешних .jpg (Pinterest, Яндекс и др.)
     const unlockImages = () => {
       document.querySelectorAll('img').forEach(img => {
         if (img.referrerPolicy !== 'no-referrer') {
