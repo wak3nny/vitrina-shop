@@ -381,23 +381,38 @@ const renderSkeletons = () => {
 };
 
 const renderCategories = () => {
-  $('categoriesBar').innerHTML = state.categories.map(c => 
-    `<button data-cat="${c.id}" class="cat-pill glass rounded-full px-4 py-2 text-sm font-medium">${c.name}</button>`
-  ).join('');
+  const active = state.activeCat || 'all';
+  const allBtn = `<button data-cat="all" class="cat-pill glass rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all" style="${active === 'all' ? 'background:var(--primary);color:var(--btn-text);border-color:transparent;' : ''}">Все</button>`;
+  const catBtns = state.categories.map(c => {
+    const isAct = String(active) === String(c.id);
+    return `<button data-cat="${c.id}" class="cat-pill glass rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-all" style="${isAct ? 'background:var(--primary);color:var(--btn-text);border-color:transparent;' : ''}">${c.name}</button>`;
+  }).join('');
+
+  $('categoriesBar').innerHTML = allBtn + catBtns;
   $('categoriesBar').querySelectorAll('.cat-pill').forEach(btn => {
     btn.addEventListener('click', () => {
       haptic('light'); playClick();
-      const el = $('cat-' + btn.dataset.cat);
-      if (el) window.scrollTo({ top: el.offsetTop - ($('header')?.offsetHeight || 0) - 8, behavior: 'smooth' });
+      state.activeCat = btn.dataset.cat;
+      renderCategories();
+      renderProducts();
     });
   });
 };
 
 const renderProducts = () => {
   const container = $('productsContainer');
+  const active = state.activeCat || 'all';
+  const visibleCats = active === 'all'
+    ? state.categories
+    : state.categories.filter(c => String(c.id) === String(active));
+
   const byCat = new Map();
-  state.categories.forEach(c => byCat.set(c.id, []));
-  state.products.forEach(p => {
+  visibleCats.forEach(c => byCat.set(c.id, []));
+  const filteredProds = active === 'all'
+    ? state.products
+    : state.products.filter(p => String(p.category_id) === String(active));
+
+  filteredProds.forEach(p => {
     if (byCat.has(p.category_id)) byCat.get(p.category_id).push(p);
     else { if (!byCat.has('_uncat')) byCat.set('_uncat', []); byCat.get('_uncat').push(p); }
   });
