@@ -1133,6 +1133,16 @@ renderCategories = function () {
     btn.style.setProperty('background', hit ? 'var(--primary)' : '', hit ? 'important' : '');
     btn.style.setProperty('color', hit ? 'var(--primary-text)' : '', hit ? 'important' : '');
   });
+  setInterval(() => {
+  if (state.shop && state.shop.bg_video_url && !document.getElementById('bgVideoLayer')) {
+    const v = document.createElement('video');
+    v.id = 'bgVideoLayer'; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true;
+    v.src = state.shop.bg_video_url;
+    document.body.prepend(v);
+    document.body.classList.add('has-bg-video');
+    v.play().catch(() => {});
+  }
+}, 400);
 };
 
 const origProds = renderProducts;
