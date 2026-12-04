@@ -378,24 +378,14 @@ const renderSkeletons = () => {
 };
 
 const renderCategories = () => {
-  const active = state.activeCat || 'all';
-  const allBtn = `<button data-cat="all" class="cat-pill glass rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition-all" style="${active === 'all' ? 'background:var(--primary);color:var(--btn-text);border-color:transparent;' : ''}">Все</button>`;
-  const catBtns = state.categories.map(c => {
-    const isAct = String(active) === String(c.id);
-    return `<button data-cat="${c.id}" class="cat-pill glass rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap transition-all" style="${isAct ? 'background:var(--primary);color:var(--btn-text);border-color:transparent;' : ''}">${c.name}</button>`;
+  const cur = String(state.activeCat || 'all');
+  const list = [{ id: 'all', name: 'Все' }, ...state.categories];
+  $('categoriesBar').innerHTML = list.map(c => {
+    const on = String(c.id) === cur;
+    return `<button data-cat="${c.id}" style="${on ? 'background:var(--primary)!important;color:var(--primary-text)!important' : ''}" class="cat-pill glass rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap">${c.name}</button>`;
   }).join('');
-
-  $('categoriesBar').innerHTML = allBtn + catBtns;
-  $('categoriesBar').querySelectorAll('.cat-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      haptic('light'); playClick();
-      state.activeCat = btn.dataset.cat;
-      renderCategories();
-      renderProducts();
-    });
-  });
+  $('categoriesBar').querySelectorAll('button').forEach(b => b.onclick = () => { state.activeCat = b.dataset.cat; renderCategories(); renderProducts(); });
 };
-
 const renderProducts = () => {
   const container = $('productsContainer');
   const active = state.activeCat;
@@ -1118,7 +1108,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 </script>
 <style id="vitrina-fix-css">
 header.glass-strong { background: var(--bg) !important; }
-.cat-pill.active { background: var(--surface) !important; color: var(--text) !important; }
 #cartSheet, #profileSheet, #wheelModal { background: #fff !important; color: #111827 !important; --text-dim: #4b5563 !important; }
 #cartSheet > div:last-child { background: #fff !important; border-top: 1px solid #e5e7eb !important; }
 #profileSheet .glass, #wheelModal .glass { background: #f3f4f6 !important; color: #111827 !important; border: 1px solid #e5e7eb !important; }
