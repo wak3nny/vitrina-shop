@@ -1116,7 +1116,9 @@ header.glass-strong { background: var(--bg) !important; }
 #progressBar { background: #111827 !important; }
 #cartSheet .delivery-opt.is-picked { background: #111827 !important; color: #ffffff !important; border-color: #111827 !important; }
 #bgVideoLayer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; pointer-events: none; }
-body.has-bg-video { background: transparent !important; }
+html:has(body.has-bg-video), body.has-bg-video { background: transparent !important; }
+#bgVideoLayer { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0 !important; pointer-events: none; }
+header.glass-strong, main#productsContainer, #cartFloat { position: relative; z-index: 1; }
 body.has-bg-video header.glass-strong { background: rgba(9, 9, 11, 0.55) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; }
 body.has-bg-video .glass { background: rgba(20, 20, 24, 0.55) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; }
 body.has-bg-video #productsContainer { color: #ffffff !important; --text-dim: #e4e4e7 !important; }
