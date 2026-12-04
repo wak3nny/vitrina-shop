@@ -857,8 +857,9 @@ const openProfile = async () => {
     }
     
     list.innerHTML = orders.map(o => {
-      const items = o.items || [];
-      const total = o.total || 0;
+    const items = typeof o.items_json === 'string' ? JSON.parse(o.items_json) : (o.items_json || []);
+const total = o.total_price || 0;
+
       const status = o.status || 'Новый';
       const date = new Date(o.created_at).toLocaleDateString('ru-RU');
       return `
@@ -1111,6 +1112,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   
   document.addEventListener('click', () => { getAudio()?.resume?.(); }, { once: true });
 });
+</script>
+<style id="vitrina-fix-css">
+  header.glass-strong { background: var(--bg) !important; border-bottom: 1px solid rgba(128,128,128,0.18) !important; }
+  #cartSheet { background: #ffffff !important; color: #111827 !important; --text-dim: #4b5563 !important; }
+  #cartSheet > div:last-child { background: #ffffff !important; border-top: 1px solid #e5e7eb !important; }
+  #cartClose { width: 34px !important; height: 34px !important; background: #e5e7eb !important; color: #111827 !important; border-radius: 50% !important; font-size: 18px !important; font-weight: 700 !important; flex-shrink: 0 !important; }
+</style>
+<script id="vitrina-fix-js">
+(function () {
+  const fixQty = (n) => Math.max(1, parseInt(n, 10) || 1);
+  if (Array.isArray(state.cart)) state.cart.forEach(i => { i.quantity = fixQty(i.quantity); });
+  const origAdd = window.addToCart;
+  window.addToCart = (id) => { origAdd(id); state.cart.forEach(i => i.quantity = fixQty(i.quantity)); saveCart(); updateCartUI(); };
+  const origChange = window.changeQty;
+  window.changeQty = (id, d) => { origChange(id, parseInt(d, 10)); state.cart.forEach(i => i.quantity = fixQty(i.quantity)); saveCart(); updateCartUI(); };
+  const origRenderCats = renderCategories;
+  renderCategories = function () {
+    origRenderCats();
+    document.querySelectorAll('#categoriesBar .cat-pill').forEach(b => {
+      if (String(b.dataset.cat) === String(state.activeCat || 'all')) { b.style.background = 'var(--primary)'; b.style.color = 'var(--primary-text)'; }
+    });
+  };
+})();
 </script>
 </body>
 </html>
