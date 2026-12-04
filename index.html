@@ -329,80 +329,30 @@ const getLuminance = (hex) => {
   return 0.2126*r + 0.7152*g + 0.0722*b;
 };
 
-const applyTheme = (shop) => {  if (shop && shop.bg_video_url) {
+const applyTheme = (shop) => {    if (shop && shop.bg_video_url) {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
     document.body.style.color = '#ffffff';
-    document.documentElement.style.setProperty('--text-dim', '#e4e4e7');
+    document.documentElement.style.setProperty('--text-dim', 'rgba(255,255,255,0.75)');
     if (!document.getElementById('bgVidWrap')) {
       const w = document.createElement('div');
       w.id = 'bgVidWrap';
       w.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#09090b;';
-      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;filter:blur(12px);transform:scale(1.08);opacity:0.65;"></video>`;
-      document.body.prepend(w);      const st = document.createElement('style');
+      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;filter:blur(3px);transform:scale(1.03);opacity:0.85;"></video>`;
+      document.body.prepend(w);
+    }
+    if (!document.getElementById('vidHeaderFix')) {
+      const st = document.createElement('style');
+      st.id = 'vidHeaderFix';
       st.textContent = `
-        header.glass-strong { background: rgba(9, 9, 11, 0.55) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; border-bottom: 1px solid rgba(255,255,255,0.1) !important; color: #ffffff !important; }
+        body header.glass-strong { background: linear-gradient(180deg, rgba(9,9,11,0.72) 0%, rgba(9,9,11,0.18) 85%, transparent 100%) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; border: none !important; color: #ffffff !important; }
+        body header .glass { background: rgba(255,255,255,0.12) !important; color: #ffffff !important; border: 1px solid rgba(255,255,255,0.18) !important; }
         #cartFloat { position: fixed !important; left: 16px !important; right: 16px !important; bottom: 16px !important; padding: 0 !important; z-index: 30 !important; }
       `;
       document.head.appendChild(st);
     }
   }
 
-    if (shop.bg_video_url) {
-    document.body.classList.add('has-vid');
-    if (!document.getElementById('bgVidWrap')) {
-      const w = document.createElement('div');
-      w.id = 'bgVidWrap';
-      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline></video>`;
-      document.body.prepend(w);
-    }
-  }
-  const root = document.documentElement;
-  root.style.setProperty('--primary', shop.primary_color || '#ffffff');
-  root.style.setProperty('--radius', (shop.border_radius || 16) + 'px');
-  root.style.setProperty('--aspect', shop.card_aspect_ratio || '1/1');
-  root.style.setProperty('--fit', shop.image_fit || 'cover');
-  
-  const bg = shop.bg_color || '#09090b';
-  root.style.setProperty('--bg', bg);
-  const isLight = getLuminance(bg) > 0.5;
-  root.style.setProperty('--text', isLight ? '#09090b' : '#ffffff');
-  root.style.setProperty('--text-dim', isLight ? '#52525b' : '#a1a1aa');
-  root.style.setProperty('--surface', isLight ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.05)');
-  root.style.setProperty('--surface-solid', isLight ? '#f4f4f5' : '#18181b');
-  
-  const pLight = getLuminance(shop.primary_color || '#ffffff') > 0.5;
-  root.style.setProperty('--primary-text', pLight ? '#09090b' : '#ffffff');
-
-  $('shopName').textContent = shop.name || 'Магазин';
-  $('shopAddress').textContent = shop.address || 'Адрес не указан';
-  const logo = $('shopLogo');
-  const size = shop.logo_size || 44;
-  logo.style.width = size + 'px'; logo.style.height = size + 'px';
-  logo.style.borderRadius = (shop.border_radius || 16) + 'px';
-  if (shop.logo_url) {
-    logo.innerHTML = `<img src="${shop.logo_url}" class="w-full h-full object-cover" onerror="this.style.display='none'; this.parentElement.innerHTML='<svg width=\\'24\\' height=\\'24\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.75\\'><rect x=\\'3\\' y=\\'3\\' width=\\'18\\' height=\\'18\\' rx=\\'4\\'/></svg>'" />`;
-  }
-  if (shop.phone) { 
-    const cleanPhone = shop.phone.replace(/[^0-9+]/g, '');
-    $('btnCall').href = `tel:${cleanPhone}`; 
-    $('btnCall').classList.remove('hidden');
-    $('btnCall').onclick = (e) => {
-      e.preventDefault();
-      navigator.clipboard.writeText(shop.phone).then(() => {
-        showToast('Номер скопирован');
-        haptic('light');
-      }).catch(() => {
-        window.location.href = `tel:${cleanPhone}`;
-      });
-    };
-  }
-  if (shop.tg_contact) { 
-    const tgUser = shop.tg_contact.replace('@','');
-    $('btnTg').href = `https://t.me/${tgUser}`; 
-    $('btnTg').classList.remove('hidden'); 
-  }
-  document.title = shop.name || 'Магазин';
 };
 
 const renderSkeletons = () => {
