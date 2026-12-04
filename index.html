@@ -58,7 +58,13 @@
   #cartSheet .glass { background-color: #f9fafb !important; border: 1px solid #e5e7eb !important; color: #111827 !important; }
   #cartSheet input, #cartSheet textarea { background-color: #f3f4f6 !important; color: #111827 !important; border: 1px solid #e5e7eb !important; }
   #cartSheet input::placeholder, #cartSheet textarea::placeholder { color: #6b7280 !important; }
-  #cartClose { width: 34px !important; height: 34px !important; background-color: #f3f4f6 !important; color: #111827 !important; border: none !important; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; border-radius: 50% !important; }
+  #cartClose { width: 34px !important; height: 34px !important; background-color: #f3f4f6 !important; color: #111827 !important; border: none !important; font-size: 18px; line-height: 1; display: flex; align-items: center; justify-content: center; border-radius: 50% !important; }#bgVidWrap { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#bgVidWrap video { width: 100%; height: 100%; object-fit: cover; filter: blur(12px); transform: scale(1.08); }
+#bgVidWrap::after { content: ''; position: absolute; inset: 0; background: rgba(9, 9, 11, 0.45); }
+body.has-vid, html:has(body.has-vid) { background: transparent !important; }
+body.has-vid header, body.has-vid main, body.has-vid #cartFloat { position: relative; z-index: 2; }
+body.has-vid .glass { background: rgba(24, 24, 27, 0.6) !important; color: #fff !important; border-color: rgba(255,255,255,0.15) !important; }
+body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
 </style>
 </head>
 <body class="pb-32">
@@ -324,7 +330,29 @@ const getLuminance = (hex) => {
   return 0.2126*r + 0.7152*g + 0.0722*b;
 };
 
-const applyTheme = (shop) => {
+const applyTheme = (shop) => {  if (shop && shop.bg_video_url) {
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+    document.body.style.color = '#ffffff';
+    document.documentElement.style.setProperty('--text-dim', '#e4e4e7');
+    if (!document.getElementById('bgVidWrap')) {
+      const w = document.createElement('div');
+      w.id = 'bgVidWrap';
+      w.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#09090b;';
+      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;filter:blur(12px);transform:scale(1.08);opacity:0.65;"></video>`;
+      document.body.prepend(w);
+    }
+  }
+
+    if (shop.bg_video_url) {
+    document.body.classList.add('has-vid');
+    if (!document.getElementById('bgVidWrap')) {
+      const w = document.createElement('div');
+      w.id = 'bgVidWrap';
+      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline></video>`;
+      document.body.prepend(w);
+    }
+  }
   const root = document.documentElement;
   root.style.setProperty('--primary', shop.primary_color || '#ffffff');
   root.style.setProperty('--radius', (shop.border_radius || 16) + 'px');
