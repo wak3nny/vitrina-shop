@@ -177,11 +177,11 @@
     <div class="glass rounded-2xl p-4 space-y-3">
       <div class="text-sm text-[var(--text-dim)]">Способ получения</div>
       <div class="grid grid-cols-2 gap-2">
-        <button data-type="delivery" class="delivery-opt rounded-xl py-3 text-sm font-medium glass flex items-center justify-center gap-2">
+        <button data-type="delivery" class="delivery-opt rounded-xl py-3 text-sm font-medium flex items-center justify-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
           Доставка
         </button>
-        <button data-type="pickup" class="delivery-opt rounded-xl py-3 text-sm font-medium glass flex items-center justify-center gap-2">
+        <button data-type="pickup" class="delivery-opt rounded-xl py-3 text-sm font-medium flex items-center justify-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           Самовывоз
         </button>
@@ -423,7 +423,8 @@ const renderProducts = () => {
     if (!prods.length) continue;
     const cat = catId === '_uncat' ? { id: '_uncat', name: 'Другое' } : state.categories.find(c => c.id === catId);
     html += `<section id="cat-${cat.id}" class="space-y-3 fade-in">
-      <h2 class="text-lg font-bold px-1">${cat.name}</h2>
+      ${ !isActiveAll ? `<h2 class="text-lg font-bold px-1">${ cat. name}</h2>` : '' }
+
       <div class="grid ${layout} gap-3">
         ${prods.map(p => {
           const cartItem = state.cart.find(i => i.id === p.id);
