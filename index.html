@@ -181,7 +181,7 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
           Доставка
         </button>
-        <button data-type="pickup" class="delivery-opt rounded-xl py-3 text-sm font-medium flex items-center justify-center gap-2">
+        <button data-type="pickup" class="delivery-opt rounded-xl py-3 text-sm font-medium glass flex items-center justify-center gap-2">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           Самовывоз
         </button>
@@ -466,7 +466,8 @@ const renderProducts = () => {
   const sections = state.categories.map(c => $('cat-' + c.id)).filter(Boolean);
   const io = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
-      if (entry.isIntersecting) {
+      if (entry.isIntersecting && state.activeCat !== 'all') {
+
         const id = entry.target.id.replace('cat-', '');
         pills.forEach(p => p.classList.toggle('active', p.dataset.cat === id));
       }
@@ -600,6 +601,7 @@ window.toggleCartItem = (id, checked) => {
 };
 
 const updateCartUI = () => {
+  state.cart = state.cart.filter(i => state.products.some(p => p.id === i.id));
   const totalCount = state.cart.reduce((sum, i) => sum + i.quantity, 0);
   const selectedCount = cartCount();
   const total = cartSubtotal();
