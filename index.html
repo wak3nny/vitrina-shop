@@ -1177,5 +1177,76 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) { console.warn(e); }
 })();
 </script>
+<script>
+(function finalPolishPatch() {
+  // 1. Очищаем мусор из старой корзины, если количество склеилось в строку, и чиним пересчет
+  const fixCartNumbers = () => {
+    if (typeof state !== 'undefined' && Array.isArray(state.cart)) {
+      state.cart.forEach(i => { i.quantity = Math.max(1, parseInt(i.quantity, 10) || 1); });
+    }
+  };
+  fixCartNumbers();
+
+  // 2. Стили для контрастной, настраиваемой корзины и крестика закрытия
+  const st = document.createElement('style');
+  st.innerHTML = `
+    /* Контрастная шторка корзины и модальных окон */
+    #cartModal > div:last-child, #cartDrawer, [id*="cart"] .rounded-t-3xl, [id*="Modal"] .rounded-t-3xl {
+      background-color: var(--cart-bg, #ffffff) !important;
+      color: var(--cart-text, #09090b) !important;
+      border-top: 1px solid rgba(128,128,128,0.2) !important;
+    }
+    #cartModal h2, #cartModal h3, #cartModal p, #cartModal span, #cartModal div, #cartModal label {
+      color: var(--cart-text, #09090b) !important;
+    }
+    #cartModal input, #cartModal textarea, #cartModal select {
+      background-color: rgba(128,128,128,0.08) !important;
+      color: var(--cart-text, #09090b) !important;
+      border: 1px solid rgba(128,128,128,0.25) !important;
+    }
+    /* Крестик закрытия в правом верхнем углу */
+    #cartModal button:first-of-type, [data-close-cart], .close-btn {
+      background-color: rgba(128,128,128,0.15) !important;
+      color: var(--cart-text, #09090b) !important;
+      width: 34px !important;
+      height: 34px !important;
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      border-radius: 9999px !important;
+      font-size: 18px !important;
+      font-weight: bold !important;
+    }
+  `;
+  document.head.appendChild(st);
+
+  // 3. Меняем иконку глобуса на стильную иконку подарка/колеса удачи
+  const replaceWheelIcon = () => {
+    const wheelSvg = `<svg xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>`;
+    const btn = document.getElementById('btnWheel') || document.querySelector('header button:first-of-type');
+    if (btn && btn.querySelector('svg')) btn.innerHTML = wheelSvg;
+
+    // Вставляем явный крестик ✕ в круглую кнопку закрытия корзины, если она пустая
+    document.querySelectorAll('#cartModal button, [id*="cart"] button').forEach(b => {
+      if (!b.textContent.trim() && !b.querySelector('svg')) b.textContent = '✕';
+    });
+  };
+  replaceWheelIcon();
+  new MutationObserver(replaceWheelIcon).observe(document.body, { childList: true, subtree: true });
+
+  // 4. Подставляем правильный slug магазина при проверке промокода и заказе
+  const origFetch = window.fetch;
+  window.fetch = function(url, opts) {
+    if (typeof url === 'string' && (url.includes('/api/check-promo') || url.includes('/api/order')) && opts?.body) {
+      try {
+        const b = JSON.parse(opts.body);
+        if (typeof state !== 'undefined' && state.shop?.slug) b.shopSlug = state.shop.slug;
+        opts.body = JSON.stringify(b);
+      } catch {}
+    }
+    return origFetch.apply(this, arguments);
+  };
+})();
+</script>
 </body>
 </html>
