@@ -1114,27 +1114,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 <style id="vitrina-fix-css">
-  header.glass-strong { background: var(--bg) !important; border-bottom: 1px solid rgba(128,128,128,0.18) !important; }
-  #cartSheet { background: #ffffff !important; color: #111827 !important; --text-dim: #4b5563 !important; }
-  #cartSheet > div:last-child { background: #ffffff !important; border-top: 1px solid #e5e7eb !important; }
-  #cartClose { width: 34px !important; height: 34px !important; background: #e5e7eb !important; color: #111827 !important; border-radius: 50% !important; font-size: 18px !important; font-weight: 700 !important; flex-shrink: 0 !important; }
+ header.glass-strong { background: var(--bg) !important; }
+#cartSheet, #profileSheet, #wheelModal { background: #fff !important; color: #111827 !important; --text-dim: #4b5563 !important; }
+#cartSheet > div:last-child { background: #fff !important; border-top: 1px solid #e5e7eb !important; }
+#profileSheet .glass, #wheelModal .glass { background: #f3f4f6 !important; color: #111827 !important; border: 1px solid #e5e7eb !important; }
+#cartClose, #profileClose, #wheelClose { width: 34px !important; height: 34px !important; background: #e5e7eb !important; color: #111827 !important; border-radius: 50% !important; font-size: 18px !important; font-weight: 700 !important; flex-shrink: 0 !important; }
 </style>
 <script id="vitrina-fix-js">
-(function () {
-  const fixQty = (n) => Math.max(1, parseInt(n, 10) || 1);
-  if (Array.isArray(state.cart)) state.cart.forEach(i => { i.quantity = fixQty(i.quantity); });
-  const origAdd = window.addToCart;
-  window.addToCart = (id) => { origAdd(id); state.cart.forEach(i => i.quantity = fixQty(i.quantity)); saveCart(); updateCartUI(); };
-  const origChange = window.changeQty;
-  window.changeQty = (id, d) => { origChange(id, parseInt(d, 10)); state.cart.forEach(i => i.quantity = fixQty(i.quantity)); saveCart(); updateCartUI(); };
-  const origRenderCats = renderCategories;
-  renderCategories = function () {
-    origRenderCats();
-    document.querySelectorAll('#categoriesBar .cat-pill').forEach(b => {
-      if (String(b.dataset.cat) === String(state.activeCat || 'all')) { b.style.background = 'var(--primary)'; b.style.color = 'var(--primary-text)'; }
-    });
-  };
-})();
+['profileClose', 'wheelClose'].forEach(k => { const el = document.getElementById(k); if (el) el.textContent = '✕'; });
+const origCats = renderCategories;
+renderCategories = function () {
+  origCats();
+  const cur = String(state.activeCat || 'all');
+  document.querySelectorAll('#categoriesBar .cat-pill').forEach(btn => {
+    btn.classList.remove('active');
+    const hit = String(btn.dataset.cat) === cur;
+    btn.style.background = hit ? 'var(--primary)' : '';
+    btn.style.color = hit ? 'var(--primary-text)' : '';
+  });
+};
+const origProds = renderProducts;
+renderProducts = function () {
+  origProds();
+  renderCategories();
+};
 </script>
 </body>
 </html>
