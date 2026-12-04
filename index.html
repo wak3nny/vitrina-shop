@@ -319,11 +319,10 @@ const playTone = (freq, type, dur, vol=0.1) => {
   g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
   o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
 };
-const playClick = () => playTone(880, 'sine', 0.08, 0.1);
-const playAdd = () => { playTone(600, 'triangle', 0.1, 0.12); setTimeout(()=>playTone(1200, 'triangle', 0.1, 0.12), 50); };
-const playSuccess = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.4, 0.15), i * 80));
-const playTick = () => playTone(1800, 'square', 0.03, 0.05);
-
+const playClick = () => playTone(520, 'sine', 0.045, 0.04);
+const playAdd = () => { playTone(587.33, 'sine', 0.09, 0.05); setTimeout(() => playTone(880, 'sine', 0.14, 0.05), 45); };
+const playSuccess = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.35, 0.05), i * 70));
+const playTick = () => playTone(420, 'sine', 0.025, 0.03);
 // Theme & Layout
 const getLuminance = (hex) => {
   const r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
@@ -340,7 +339,12 @@ const applyTheme = (shop) => {  if (shop && shop.bg_video_url) {
       w.id = 'bgVidWrap';
       w.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#09090b;';
       w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;filter:blur(12px);transform:scale(1.08);opacity:0.65;"></video>`;
-      document.body.prepend(w);
+      document.body.prepend(w);      const st = document.createElement('style');
+      st.textContent = `
+        header.glass-strong { background: rgba(9, 9, 11, 0.55) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; border-bottom: 1px solid rgba(255,255,255,0.1) !important; color: #ffffff !important; }
+        #cartFloat { position: fixed !important; left: 16px !important; right: 16px !important; bottom: 16px !important; padding: 0 !important; z-index: 30 !important; }
+      `;
+      document.head.appendChild(st);
     }
   }
 
