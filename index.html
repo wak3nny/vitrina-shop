@@ -352,6 +352,21 @@ const applyTheme = (shop) => {    if (shop && shop.bg_video_url) {
       document.head.appendChild(st);
     }
   }
+  const titleEl = document.getElementById('shopName');
+  const addrEl = document.getElementById('shopAddress');
+  if (titleEl) titleEl.textContent = shop.name || 'Магазин';
+  if (addrEl) addrEl.textContent = shop.address || '';
+  const logoBox = document.getElementById('shopLogo');
+  if (logoBox && shop.logo_url) {
+    const sz = (shop.logo_size || 44) + 'px';
+    logoBox.style.width = sz;
+    logoBox.style.height = sz;
+    logoBox.innerHTML = `<img src="${shop.logo_url}" class="w-full h-full object-cover">`;
+  }
+  const callBtn = document.getElementById('btnCall');
+  if (callBtn && shop.phone) { callBtn.href = 'tel:' + shop.phone; callBtn.classList.remove('hidden'); }
+  const tgBtn = document.getElementById('btnTg');
+  if (tgBtn && shop.tg_contact) { tgBtn.href = 'https://' + 't.' + 'me/' + shop.tg_contact.replace('@', ''); tgBtn.classList.remove('hidden'); }
 
 };
 
