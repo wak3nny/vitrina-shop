@@ -488,15 +488,6 @@ const isList = styleMode === 'list';
     });
   }, { rootMargin: `-${ ($('header')?.offsetHeight || 0) + 20 }px 0px -60% 0px`, threshold: 0 });
   sections.forEach(s => io.observe(s));
-  document.querySelectorAll('#productsContainer .group').forEach((card, idx) => {
-  const item = filteredProds[idx];
-  if (!item || !item.badge || card.querySelector('.badge-tag')) return;
-  const tag = document.createElement('span');
-  tag.className = 'badge-tag absolute top-2 left-2 px-2 py-0.5 text-xs font-bold uppercase btn-radius';
-  tag.style.cssText = 'background:var(--primary);color:var(--primary-text)';
-  tag.textContent = item.badge;
-  card.querySelector('.img-container')?.appendChild(tag);
-});
 };
 
 // Product Sheet
@@ -1219,6 +1210,17 @@ applyTheme = function (shop) {
     document.body.classList.remove('has-bg-video');
   }
 };
+</script>
+<script>
+new MutationObserver(() => {
+  document.querySelectorAll('[onclick^="openProduct"]').forEach(el => {
+    const pid = (el.getAttribute('onclick').match(/'([^']+)'/) || [])[1];
+    const obj = state.products.find(x => String(x.id) === String(pid));
+    if (obj && obj.badge && !el.querySelector('.b-tag')) {
+      el.firstElementChild.insertAdjacentHTML('beforeend', `<span class="b-tag absolute top-2 left-2 px-2 py-0.5 text-xs font-bold uppercase btn-radius" style="background:var(--primary);color:var(--primary-text)">${obj.badge}</span>`);
+    }
+  });
+}).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>
