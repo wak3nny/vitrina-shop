@@ -65,6 +65,11 @@ body.has-vid, html:has(body.has-vid) { background: transparent !important; }
 body.has-vid header, body.has-vid main, body.has-vid #cartFloat { position: relative; z-index: 2; }
 body.has-vid .glass { background: rgba(24, 24, 27, 0.6) !important; color: #fff !important; border-color: rgba(255,255,255,0.15) !important; }
 body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
+.card-radius { border-radius: var(--radius) !important; }
+.btn-radius { border-radius: min(var(--radius), 14px) !important; }
+.list-card { display: flex !important; flex-direction: row !important; align-items: stretch; }
+.list-card .img-container { width: 112px !important; height: 112px !important; aspect-ratio: 1/1 !important; shrink: 0; flex-shrink: 0; }
+.list-card > div:last-child { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 </style>
 </head>
 <body class="pb-32">
@@ -329,7 +334,23 @@ const getLuminance = (hex) => {
   return 0.2126*r + 0.7152*g + 0.0722*b;
 };
 
-const applyTheme = (shop) => {    if (shop && shop.bg_video_url) {
+const applyTheme = (shop) => {
+  if (!shop) return;
+  const root = document.documentElement.style;
+  if (shop.primary_color) root.setProperty('--primary', shop.primary_color);
+  if (shop.button_text_color) root.setProperty('--primary-text', shop.button_text_color);
+  if (shop.bg_color && !shop.bg_video_url) {
+    root.setProperty('--bg', shop.bg_color);
+    document.body.style.background = shop.bg_color;
+    const isLight = getLuminance(shop.bg_color) > 0.55;
+    root.setProperty('--text', isLight ? '#111827' : '#ffffff');
+    root.setProperty('--text-dim', isLight ? '#4b5563' : '#a1a1aa');
+    root.setProperty('--surface', isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.05)');
+  }
+  if (shop.border_radius) root.setProperty('--radius', shop.border_radius);
+  if (shop.card_aspect_ratio) root.setProperty('--aspect', shop.card_aspect_ratio);
+  if (shop.image_fit) root.setProperty('--fit', shop.image_fit);
+  if (shop && shop.bg_video_url) {
     document.documentElement.style.background = 'transparent';
     document.body.style.background = 'transparent';
     document.body.style.color = '#ffffff';
@@ -403,7 +424,10 @@ const renderProducts = () => {
     else { if (!byCat.has('_uncat')) byCat.set('_uncat', []); byCat.get('_uncat').push(p); }
   });
 
-  const layout = state.shop.layout_style === 'list' ? 'grid-cols-1' : (state.shop.layout_style === 'minimal' ? 'grid-cols-1' : 'grid-cols-2');
+  const styleMode = state.shop.layout_style || 'grid-2';
+const layout = styleMode === 'grid-2' ? 'grid-cols-2' : 'grid-cols-1';
+const isList = styleMode === 'list';
+
   
   let html = '';
   for (const [catId, prods] of byCat.entries()) {
@@ -416,7 +440,7 @@ const renderProducts = () => {
         ${prods.map(p => {
           const cartItem = state.cart.find(i => i.id === p.id);
           const qty = cartItem ? cartItem.quantity : 0;
-          return `<div class="glass rounded-2xl overflow-hidden cursor-pointer group" onclick="openProduct('${p.id}')">
+          return `<div class="glass card-radius ${isList ? 'list-card' : ''} overflow-hidden cursor-pointer group" onclick="openProduct('${p.id}')">
             <div class="img-container">
               ${p.image_url ? `<img src="${p.image_url}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />` : ''}
               <div class="absolute inset-0 items-center justify-center ${p.image_url ? 'hidden' : 'flex'} text-[var(--text-dim)]">
