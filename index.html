@@ -451,7 +451,10 @@ const isList = styleMode === 'list';
               <div class="font-semibold text-sm leading-tight line-clamp-2 min-h-[2.5rem]">${p.title}</div>
               ${p.weight_or_volume ? `<div class="text-xs text-[var(--text-dim)]">${p.weight_or_volume}</div>` : ''}
               <div class="flex items-center justify-between mt-2">
-                <div class="font-bold">${fmt(p.price)}</div>
+               <div class="flex items-baseline gap-1.5 flex-wrap">
+  <span class="font-bold">${fmt(p.price)}</span>
+  ${p.old_price ? `<span class="text-xs line-through opacity-50">${fmt(p.old_price)}</span>` : ''}
+</div>
                 ${qty === 0 
                   ? `<button onclick="event.stopPropagation(); addToCart('${p.id}')" class="btn-primary w-9 h-9 rounded-xl flex items-center justify-center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>`
                   : `<div class="flex items-center gap-2 glass rounded-xl p-1">
@@ -485,6 +488,15 @@ const isList = styleMode === 'list';
     });
   }, { rootMargin: `-${ ($('header')?.offsetHeight || 0) + 20 }px 0px -60% 0px`, threshold: 0 });
   sections.forEach(s => io.observe(s));
+  document.querySelectorAll('#productsContainer .group').forEach((card, idx) => {
+  const item = filteredProds[idx];
+  if (!item || !item.badge || card.querySelector('.badge-tag')) return;
+  const tag = document.createElement('span');
+  tag.className = 'badge-tag absolute top-2 left-2 px-2 py-0.5 text-xs font-bold uppercase btn-radius';
+  tag.style.cssText = 'background:var(--primary);color:var(--primary-text)';
+  tag.textContent = item.badge;
+  card.querySelector('.img-container')?.appendChild(tag);
+});
 };
 
 // Product Sheet
