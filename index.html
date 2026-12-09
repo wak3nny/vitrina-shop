@@ -19,6 +19,13 @@
     --aspect: 1 / 1;
     --fit: cover;
   }
+  /* ── Скрываем системную кнопку Play на мобильных браузерах ── */
+  video::-webkit-media-controls-start-playback-button,
+  video::-webkit-media-controls,
+  video::-webkit-media-controls-enclosure {
+    display: none !important;
+    -webkit-appearance: none;
+  }
   * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
   html, body {
     background: var(--bg);
@@ -359,17 +366,20 @@ const applyTheme = (shop) => {
     if (!document.getElementById('bgVideoLayer')) {
       const video = document.createElement('video');
       video.id = 'bgVideoLayer';
-      video.src = shop.bg_video_url;
-      video.setAttribute('autoplay', '');
-      video.setAttribute('loop', '');
-      video.setAttribute('muted', '');
-      video.setAttribute('playsinline', '');
-      video.autoplay = true;
-      video.loop = true;
+      /* ── флаги ДО добавления в DOM, controls НЕ ставим ── */
       video.muted = true;
       video.defaultMuted = true;
       video.playsInline = true;
-      video.className = 'fixed inset-0 w-full h-full object-cover pointer-events-none -z-10';
+      video.autoplay = true;
+      video.loop = true;
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
+      video.setAttribute('autoplay', '');
+      video.setAttribute('loop', '');
+      video.removeAttribute('controls');
+      video.style.pointerEvents = 'none';
+      video.className = 'fixed inset-0 w-full h-full object-cover -z-10';
+      video.src = shop.bg_video_url;
       document.body.prepend(video);
       video.play().catch(() => {});
     }
@@ -377,8 +387,8 @@ const applyTheme = (shop) => {
       const st = document.createElement('style');
       st.id = 'vidHeaderFix';
       st.textContent = `
-        body header.glass-strong { background: linear-gradient(180deg, rgba(9,9,11,0.72) 0%, rgba(9,9,11,0.18) 85%, transparent 100%) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; border: none !important; color: #ffffff !important; }
-        body header .glass { background: rgba(255,255,255,0.12) !important; color: #ffffff !important; border: 1px solid rgba(255,255,255,0.18) !important; }
+        body header.glass-strong { background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 80%, transparent 100%) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border: none !important; border-bottom: 1px solid rgba(255,255,255,0.1) !important; color: #ffffff !important; }
+        body header .glass { background: rgba(255,255,255,0.14) !important; color: #ffffff !important; border: 1px solid rgba(255,255,255,0.22) !important; }
       `;
       document.head.appendChild(st);
     }
@@ -1151,7 +1161,7 @@ header.glass-strong { background: var(--bg) !important; }
 #bgVideoLayer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -10 !important; pointer-events: none; }
 html:has(body.has-bg-video), body.has-bg-video { background: transparent !important; }
 header.glass-strong, main#productsContainer { position: relative; z-index: 1; }
-body.has-bg-video header.glass-strong { background: rgba(9, 9, 11, 0.55) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; }
+body.has-bg-video header.glass-strong { background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 80%, transparent 100%) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border-bottom: 1px solid rgba(255,255,255,0.1) !important; }
 body.has-bg-video .glass { background: rgba(20, 20, 24, 0.55) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; }
 body.has-bg-video #productsContainer { color: #ffffff !important; --text-dim: #e4e4e7 !important; }
 </style>
@@ -1180,21 +1190,36 @@ const ensureBgVideo = () => {
     if (!vid) {
       vid = document.createElement('video');
       vid.id = 'bgVideoLayer';
+      /* ── все флаги ДО добавления в DOM ── */
       vid.muted = true;
       vid.defaultMuted = true;
-      vid.loop = true;
       vid.playsInline = true;
       vid.autoplay = true;
+      vid.loop = true;
       vid.setAttribute('muted', '');
       vid.setAttribute('playsinline', '');
+      vid.setAttribute('autoplay', '');
+      vid.setAttribute('loop', '');
+      /* скрываем нативные контролы и убираем pointer-events */
+      vid.removeAttribute('controls');
+      vid.style.pointerEvents = 'none';
       document.body.prepend(vid);
     }
     if (vid.getAttribute('src') !== url) {
       vid.setAttribute('src', url);
       vid.load();
     }
-    if (vid.paused) vid.play().catch(() => {});
+    vid.play().catch(() => {});
     document.body.classList.add('has-bg-video');
+
+    /* ── резервный запуск на любой жест / смену видимости ── */
+    const tryPlay = () => { if (vid && vid.paused) vid.play().catch(() => {}); };
+    ['touchstart', 'pointerdown', 'scroll'].forEach(ev =>
+      document.addEventListener(ev, tryPlay, { once: true, passive: true })
+    );
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) tryPlay();
+    });
   } else {
     if (vid) vid.remove();
     document.body.classList.remove('has-bg-video');
@@ -1202,10 +1227,6 @@ const ensureBgVideo = () => {
 };
 
 setInterval(ensureBgVideo, 500);
-document.addEventListener('touchstart', () => {
-  const vid = document.getElementById('bgVideoLayer');
-  if (vid && vid.paused) vid.play().catch(() => {});
-}, { once: true });
 
 </script>
 </body>
