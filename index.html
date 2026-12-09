@@ -62,7 +62,7 @@
 #bgVidWrap video { width: 100%; height: 100%; object-fit: cover; filter: blur(12px); transform: scale(1.08); }
 #bgVidWrap::after { content: ''; position: absolute; inset: 0; background: rgba(9, 9, 11, 0.45); }
 body.has-vid, html:has(body.has-vid) { background: transparent !important; }
-body.has-vid header, body.has-vid main, body.has-vid #cartFloat { position: relative; z-index: 2; }
+body.has-vid header, body.has-vid main { position: relative; z-index: 2; }
 body.has-vid .glass { background: rgba(24, 24, 27, 0.6) !important; color: #fff !important; border-color: rgba(255,255,255,0.15) !important; }
 body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
 .card-radius { border-radius: var(--radius) !important; }
@@ -72,7 +72,7 @@ body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
 .list-card > div:last-child { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
 </style>
 </head>
-<body class="pb-32">
+<body class="pb-32 overflow-x-hidden">
 
 <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] glass-strong px-4 py-2 rounded-full text-sm font-medium opacity-0 pointer-events-none transition-opacity duration-300 flex items-center gap-2">
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" class="text-green-400"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
@@ -120,7 +120,7 @@ body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
 
 <main id="productsContainer" class="px-4 pt-4 space-y-6"></main>
 
-<div id="cartFloat" class="fixed bottom-4 left-4 right-4 z-30 hidden px-4">
+<div id="cartFloat" class="fixed bottom-4 inset-x-4 max-w-md mx-auto z-40 hidden">
   <button id="cartFloatBtn" class="btn-primary w-full rounded-2xl py-4 px-5 flex items-center justify-between font-semibold shadow-lg shadow-black/20">
     <span class="flex items-center gap-3">
       <span class="bg-black/20 text-xs font-bold px-2.5 py-1 rounded-lg" id="cartCount">0</span>
@@ -355,24 +355,23 @@ const applyTheme = (shop) => {
     document.body.style.background = 'transparent';
     document.body.style.color = '#ffffff';
     document.documentElement.style.setProperty('--text-dim', 'rgba(255,255,255,0.75)');
-    if (!document.getElementById('bgVidWrap')) {
-      const w = document.createElement('div');
-      w.id = 'bgVidWrap';
-      w.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#09090b;';
-
-      const v = document.createElement('video');
-      v.src = shop.bg_video_url;
-      v.muted = true;
-      v.defaultMuted = true;
-      v.loop = true;
-      v.playsInline = true;
-      v.setAttribute('muted', '');
-      v.setAttribute('playsinline', '');
-      v.style.cssText = 'width:100%;height:100%;object-fit:cover;filter:blur(3px);transform:scale(1.03);opacity:0.85;';
-
-      w.appendChild(v);
-      document.body.prepend(w);
-      v.play().catch(() => {});
+    document.body.classList.add('has-bg-video');
+    if (!document.getElementById('bgVideoLayer')) {
+      const video = document.createElement('video');
+      video.id = 'bgVideoLayer';
+      video.src = shop.bg_video_url;
+      video.setAttribute('autoplay', '');
+      video.setAttribute('loop', '');
+      video.setAttribute('muted', '');
+      video.setAttribute('playsinline', '');
+      video.autoplay = true;
+      video.loop = true;
+      video.muted = true;
+      video.defaultMuted = true;
+      video.playsInline = true;
+      video.className = 'fixed inset-0 w-full h-full object-cover pointer-events-none -z-10';
+      document.body.prepend(video);
+      video.play().catch(() => {});
     }
     if (!document.getElementById('vidHeaderFix')) {
       const st = document.createElement('style');
@@ -380,7 +379,6 @@ const applyTheme = (shop) => {
       st.textContent = `
         body header.glass-strong { background: linear-gradient(180deg, rgba(9,9,11,0.72) 0%, rgba(9,9,11,0.18) 85%, transparent 100%) !important; backdrop-filter: blur(6px) !important; -webkit-backdrop-filter: blur(6px) !important; border: none !important; color: #ffffff !important; }
         body header .glass { background: rgba(255,255,255,0.12) !important; color: #ffffff !important; border: 1px solid rgba(255,255,255,0.18) !important; }
-        #cartFloat { position: fixed !important; left: 16px !important; right: 16px !important; bottom: 16px !important; padding: 0 !important; z-index: 30 !important; }
       `;
       document.head.appendChild(st);
     }
@@ -451,7 +449,8 @@ const isList = styleMode === 'list';
           const cartItem = state.cart.find(i => i.id === p.id);
           const qty = cartItem ? cartItem.quantity : 0;
           return `<div class="glass card-radius ${isList ? 'list-card' : ''} overflow-hidden cursor-pointer group" onclick="openProduct('${p.id}')">
-            <div class="img-container">
+            <div class="img-container relative">
+              ${p.badge ? `<span class="absolute top-2 left-2 z-10 px-2 py-0.5 text-xs font-semibold rounded-md bg-black/75 text-white">${p.badge}</span>` : ''}
               ${p.image_url ? `<img src="${p.image_url}" loading="lazy" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />` : ''}
               <div class="absolute inset-0 items-center justify-center ${p.image_url ? 'hidden' : 'flex'} text-[var(--text-dim)]">
                 <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -1100,7 +1099,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try { state.cart = JSON.parse(savedCart); } catch(e) { state.cart = []; }
     }
     
-    (state.shopapplyTheme);
+    applyTheme(state.shop);
     
     let orderCount = 0;
     if (state.tgId || state.clientUid) {
@@ -1149,9 +1148,9 @@ header.glass-strong { background: var(--bg) !important; }
 #deliveryProgressBlock > div:last-child { background: #e5e7eb !important; }
 #progressBar { background: #111827 !important; }
 #cartSheet .delivery-opt.is-picked { background: #111827 !important; color: #ffffff !important; border-color: #111827 !important; }
-#bgVideoLayer { position: fixed; inset: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: 0 !important; pointer-events: none; }
+#bgVideoLayer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -10 !important; pointer-events: none; }
 html:has(body.has-bg-video), body.has-bg-video { background: transparent !important; }
-header.glass-strong, main#productsContainer, #cartFloat { position: relative; z-index: 1; }
+header.glass-strong, main#productsContainer { position: relative; z-index: 1; }
 body.has-bg-video header.glass-strong { background: rgba(9, 9, 11, 0.55) !important; backdrop-filter: blur(18px) !important; -webkit-backdrop-filter: blur(18px) !important; }
 body.has-bg-video .glass { background: rgba(20, 20, 24, 0.55) !important; backdrop-filter: blur(16px) !important; -webkit-backdrop-filter: blur(16px) !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; color: #ffffff !important; }
 body.has-bg-video #productsContainer { color: #ffffff !important; --text-dim: #e4e4e7 !important; }
@@ -1208,15 +1207,6 @@ document.addEventListener('touchstart', () => {
   if (vid && vid.paused) vid.play().catch(() => {});
 }, { once: true });
 
-new MutationObserver(() => {
-  document.querySelectorAll('[onclick^="openProduct"]').forEach(el => {
-    const pid = (el.getAttribute('onclick').match(/'([^']+)'/) || [])[1];
-    const obj = state.products.find(x => String(x.id) === String(pid));
-    if (obj && obj.badge && !el.querySelector('.b-tag')) {
-      el.firstElementChild.insertAdjacentHTML('beforeend', `<span class="b-tag absolute top-2 left-2 px-2 py-0.5 text-xs font-bold uppercase btn-radius" style="background:var(--primary);color:var(--primary-text)">${obj.badge}</span>`);
-    }
-  });
-}).observe(document.body, { childList: true, subtree: true });
 </script>
 </body>
 </html>
