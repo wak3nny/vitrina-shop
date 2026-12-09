@@ -359,8 +359,20 @@ const applyTheme = (shop) => {
       const w = document.createElement('div');
       w.id = 'bgVidWrap';
       w.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#09090b;';
-      w.innerHTML = `<video src="${shop.bg_video_url}" autoplay muted loop playsinline style="width:100%;height:100%;object-fit:cover;filter:blur(3px);transform:scale(1.03);opacity:0.85;"></video>`;
+
+      const v = document.createElement('video');
+      v.src = shop.bg_video_url;
+      v.muted = true;
+      v.defaultMuted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.setAttribute('muted', '');
+      v.setAttribute('playsinline', '');
+      v.style.cssText = 'width:100%;height:100%;object-fit:cover;filter:blur(3px);transform:scale(1.03);opacity:0.85;';
+
+      w.appendChild(v);
       document.body.prepend(w);
+      v.play().catch(() => {});
     }
     if (!document.getElementById('vidHeaderFix')) {
       const st = document.createElement('style');
@@ -388,9 +400,7 @@ const applyTheme = (shop) => {
   if (callBtn && shop.phone) { callBtn.href = 'tel:' + shop.phone; callBtn.classList.remove('hidden'); }
   const tgBtn = document.getElementById('btnTg');
   if (tgBtn && shop.tg_contact) { tgBtn.href = 'https://' + 't.' + 'me/' + shop.tg_contact.replace('@', ''); tgBtn.classList.remove('hidden'); }
-
 };
-
 const renderSkeletons = () => {
   $('productsContainer').innerHTML = Array(3).fill(`<div class="space-y-3 fade-in"><div class="skeleton h-6 w-32 rounded-lg"></div><div class="grid grid-cols-2 gap-3">${Array(4).fill(`<div class="glass rounded-2xl overflow-hidden"><div class="skeleton" style="aspect-ratio: var(--aspect)"></div><div class="p-3 space-y-2"><div class="skeleton h-4 w-3/4 rounded"></div><div class="skeleton h-8 w-full rounded-lg mt-2"></div></div></div>`).join('')}</div></div>`).join('');
 };
@@ -1090,7 +1100,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       try { state.cart = JSON.parse(savedCart); } catch(e) { state.cart = []; }
     }
     
-    applyTheme(state.shop);
+    (state.shopapplyTheme);
     
     let orderCount = 0;
     if (state.tgId || state.clientUid) {
