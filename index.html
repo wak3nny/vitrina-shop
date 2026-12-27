@@ -117,9 +117,6 @@ body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
       <button id="profileBtn" class="w-10 h-10 rounded-xl glass flex items-center justify-center shrink-0">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
       </button>
-      <button id="soundBtn" class="w-10 h-10 rounded-xl glass flex items-center justify-center">
-        <svg id="soundIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-      </button>
     </div>
   </div>
   <div id="categoriesBar" class="flex gap-2 px-4 pb-3 overflow-x-auto scrollbar-hide"></div>
@@ -186,9 +183,9 @@ body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
 
     <div class="glass rounded-2xl p-4 space-y-3">
       <div class="text-sm text-[var(--text-dim)]">Промокод</div>
-      <div class="flex gap-2">
-        <input id="promoInput" type="text" placeholder="Введите код" class="flex-1 rounded-xl px-3 py-2.5 text-sm uppercase" />
-        <button id="promoApply" class="btn-primary rounded-xl px-4 text-sm font-medium">Применить</button>
+      <div class="flex gap-2 items-stretch">
+        <input id="promoInput" type="text" placeholder="Введите код" class="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-sm uppercase" />
+        <button id="promoApply" class="btn-primary shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-sm font-medium">Применить</button>
       </div>
       <div id="promoStatus" class="text-xs"></div>
     </div>
@@ -269,6 +266,10 @@ body.has-vid { color: #fff !important; --text-dim: #e4e4e7 !important; }
     </div>
     <div class="text-2xl font-bold mb-2">Заказ принят</div>
     <div class="text-[var(--text-dim)] mb-6">Мы уже начали его собирать. Ожидайте уведомление.</div>
+    <div id="successFallback" class="hidden mb-3 space-y-2">
+      <div id="successFallbackText" class="text-sm text-[var(--text-dim)]">Заказ сохранён. Отправьте его менеджеру одной кнопкой.</div>
+      <button id="successSendTg" class="btn-primary w-full rounded-2xl py-3.5 font-semibold">Отправить в Telegram</button>
+    </div>
     <button id="successClose" class="btn-primary w-full rounded-2xl py-4 font-semibold">Вернуться в меню</button>
   </div>
 </div>
@@ -304,8 +305,9 @@ const sbFetch = async (endpoint) => {
 const state = {
   shop: null, categories: [], products: [], cart: [],
   activeCat: 'all', // ДОБАВЛЕНО: инициализация активной категории
-  promo: null, deliveryType: 'delivery', soundOn: true,
+  promo: null, deliveryType: 'delivery',
   currentProduct: null, tgId: tgId, clientUid: clientUid, orderCount: 0,
+  tgConfig: { token: '', chatId: '' }, lastOrderText: '',
   wheel: { angle: 0, velocity: 0, spinning: false, lastSeg: -1, particles: [], rafId: null, sectors: [] }
 };
 
@@ -319,22 +321,135 @@ const showToast = (msg) => {
   setTimeout(() => $('toast').classList.add('opacity-0', 'pointer-events-none'), 2000);
 };
 
-// Audio
-let audioCtx = null;
-const getAudio = () => { if (!audioCtx) try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} return audioCtx; };
-const playTone = (freq, type, dur, vol=0.1) => {
-  if (!state.soundOn) return;
-  const ctx = getAudio(); if (!ctx) return;
-  const o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime);
-  g.gain.setValueAtTime(vol, ctx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-  o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+const fetchT = async (url, opts = {}, ms = 12000) => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+  finally { clearTimeout(timer); }
 };
-const playClick = () => playTone(520, 'sine', 0.045, 0.04);
-const playAdd = () => { playTone(587.33, 'sine', 0.09, 0.05); setTimeout(() => playTone(880, 'sine', 0.14, 0.05), 45); };
-const playSuccess = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => playTone(f, 'sine', 0.35, 0.05), i * 70));
-const playTick = () => playTone(420, 'sine', 0.025, 0.03);
+
+// Background video: один экземпляр, без опроса и без дублей слушателей
+const bgVideoState = { el: null, url: '', ready: false, failed: false, timer: null, bound: false };
+
+const bgVideoApplyLook = () => {
+  document.documentElement.style.background = 'transparent';
+  document.body.style.background = 'transparent';
+  document.body.style.color = '#ffffff';
+  document.documentElement.style.setProperty('--text-dim', 'rgba(255,255,255,0.75)');
+  document.body.classList.add('has-bg-video');
+};
+
+const bgVideoTeardown = () => {
+  clearTimeout(bgVideoState.timer); bgVideoState.timer = null;
+  const v = bgVideoState.el;
+  if (v) {
+    try { v.pause(); } catch(e){}
+    v.removeAttribute('src');
+    try { v.load(); } catch(e){}
+    v.remove();
+  }
+  bgVideoState.el = null; bgVideoState.ready = false;
+};
+
+const bgVideoFallback = () => {
+  if (bgVideoState.failed) return;
+  bgVideoState.failed = true;
+  bgVideoTeardown();
+  bgVideoState.url = '';
+  document.body.classList.remove('has-bg-video');
+  if (state.shop) applyTheme(Object.assign({}, state.shop, { bg_video_url: '' }));
+};
+
+const bgVideoBindResume = () => {
+  if (bgVideoState.bound) return;
+  bgVideoState.bound = true;
+  const resume = () => {
+    const v = bgVideoState.el;
+    if (!v || !v.paused) return;
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+  };
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, resume, { passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    const v = bgVideoState.el; if (!v) return;
+    if (document.hidden) { try { v.pause(); } catch(e){} } else resume();
+  });
+  window.addEventListener('pageshow', resume);
+  window.addEventListener('online', () => {
+    const v = bgVideoState.el;
+    if (v && !bgVideoState.ready) { try { v.load(); } catch(e){} resume(); }
+  });
+};
+
+const setupBgVideo = (rawUrl) => {
+  const url = String(rawUrl || '').trim();
+  const oldWrap = document.getElementById('bgVidWrap');
+  if (oldWrap) oldWrap.remove();
+
+  if (!url) {
+    bgVideoTeardown();
+    bgVideoState.url = '';
+    document.body.classList.remove('has-bg-video');
+    document.documentElement.style.background = '';
+    return;
+  }
+  if (bgVideoState.url === url && bgVideoState.el) {
+    if (bgVideoState.ready) bgVideoApplyLook();
+    return;
+  }
+
+  bgVideoTeardown();
+  bgVideoState.url = url; bgVideoState.ready = false; bgVideoState.failed = false;
+
+  const v = document.createElement('video');
+  v.id = 'bgVideoLayer';
+  /* ── все флаги ДО добавления в DOM, controls не ставим ── */
+  v.muted = true; v.defaultMuted = true; v.playsInline = true;
+  v.autoplay = true; v.loop = true; v.preload = 'auto';
+  v.setAttribute('muted', '');
+  v.setAttribute('playsinline', '');
+  v.setAttribute('webkit-playsinline', '');
+  v.setAttribute('autoplay', '');
+  v.setAttribute('loop', '');
+  v.setAttribute('preload', 'auto');
+  v.setAttribute('disablepictureinpicture', '');
+  v.setAttribute('aria-hidden', 'true');
+  v.removeAttribute('controls');
+  v.tabIndex = -1;
+  v.style.pointerEvents = 'none';
+  v.className = 'fixed inset-0 w-full h-full object-cover';
+
+  const onReady = () => {
+    if (bgVideoState.ready || bgVideoState.el !== v) return;
+    if (v.readyState < 2) return;
+    bgVideoState.ready = true;
+    clearTimeout(bgVideoState.timer); bgVideoState.timer = null;
+    v.classList.add('is-ready');
+    bgVideoApplyLook();
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+  };
+  const onFail = () => {
+    if (bgVideoState.el !== v || bgVideoState.ready) return;
+    bgVideoFallback();
+  };
+
+  v.addEventListener('loadeddata', onReady);
+  v.addEventListener('canplay', onReady);
+  v.addEventListener('playing', onReady);
+  v.addEventListener('error', onFail);
+  v.addEventListener('stalled', () => {
+    setTimeout(() => { if (bgVideoState.el === v && !bgVideoState.ready && v.readyState < 2) onFail(); }, 4000);
+  });
+  v.addEventListener('ended', () => { try { v.currentTime = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch(e){} });
+
+  bgVideoState.el = v;
+  document.body.prepend(v);
+  v.src = url;
+  try { v.load(); } catch(e) { onFail(); return; }
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+  bgVideoState.timer = setTimeout(onFail, 15000);
+  bgVideoBindResume();
+};
+
 // Theme & Layout
 const getLuminance = (hex) => {
   const r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
@@ -357,32 +472,8 @@ const applyTheme = (shop) => {
   if (shop.border_radius) root.setProperty('--radius', shop.border_radius);
   if (shop.card_aspect_ratio) root.setProperty('--aspect', shop.card_aspect_ratio);
   if (shop.image_fit) root.setProperty('--fit', shop.image_fit);
+  setupBgVideo(shop.bg_video_url);
   if (shop && shop.bg_video_url) {
-    document.documentElement.style.background = 'transparent';
-    document.body.style.background = 'transparent';
-    document.body.style.color = '#ffffff';
-    document.documentElement.style.setProperty('--text-dim', 'rgba(255,255,255,0.75)');
-    document.body.classList.add('has-bg-video');
-    if (!document.getElementById('bgVideoLayer')) {
-      const video = document.createElement('video');
-      video.id = 'bgVideoLayer';
-      /* ── флаги ДО добавления в DOM, controls НЕ ставим ── */
-      video.muted = true;
-      video.defaultMuted = true;
-      video.playsInline = true;
-      video.autoplay = true;
-      video.loop = true;
-      video.setAttribute('muted', '');
-      video.setAttribute('playsinline', '');
-      video.setAttribute('autoplay', '');
-      video.setAttribute('loop', '');
-      video.removeAttribute('controls');
-      video.style.pointerEvents = 'none';
-      video.className = 'fixed inset-0 w-full h-full object-cover -z-10';
-      video.src = shop.bg_video_url;
-      document.body.prepend(video);
-      video.play().catch(() => {});
-    }
     if (!document.getElementById('vidHeaderFix')) {
       const st = document.createElement('style');
       st.id = 'vidHeaderFix';
@@ -555,7 +646,7 @@ window.openProduct = (id) => {
     $('sheetBackdrop').style.opacity = '1';
     $('productSheet').classList.add('open');
   });
-  haptic('light'); playClick();
+  haptic('light');
 };
 
 const closeProductSheet = () => {
@@ -606,7 +697,7 @@ window.addToCart = (id) => {
     state.cart.push({ id, quantity: 1, selected: true });
   }
   saveCart();
-  haptic('light'); playAdd();
+  haptic('light');
   updateCartUI(); renderProducts();
 };
 
@@ -620,7 +711,7 @@ window.changeQty = (id, delta) => {
     item.selected = true;
   }
   saveCart();
-  haptic('light'); playClick();
+  haptic('light');
   updateCartUI(); renderProducts();
 };
 
@@ -766,7 +857,7 @@ const closeCart = () => {
   setTimeout(() => $('sheetBackdrop').classList.add('hidden'), 300);
 };
 
-$('cartFloatBtn').addEventListener('click', () => { haptic('light'); playClick(); openCart(); });
+$('cartFloatBtn').addEventListener('click', () => { haptic('light'); openCart(); });
 $('cartClose').addEventListener('click', closeCart);
 $('sheetBackdrop').addEventListener('click', closeCart);
 
@@ -777,7 +868,7 @@ document.querySelectorAll('.delivery-opt').forEach(btn => {
       b.style.background = b.dataset.type === state.deliveryType ? 'var(--primary)' : '';
       b.style.color = b.dataset.type === state.deliveryType ? 'var(--primary-text)' : '';
     });
-    haptic('light'); playClick();
+    haptic('light');
     $('custAddress').disabled = state.deliveryType === 'pickup';
     if (state.deliveryType === 'pickup') $('custAddress').value = '';
     updateCartUI();
@@ -801,7 +892,7 @@ $('promoApply').addEventListener('click', async () => {
     if (data.valid) {
       state.promo = { code, discount_percent: data.discount_percent, discount_amount: parseFloat(data.discount_amount) };
       status.textContent = `Применён: −${data.discount_percent}%`; status.className = 'text-xs text-green-400';
-      hapticNotify('success'); playSuccess();
+      hapticNotify('success');
     } else {
       state.promo = null;
       status.textContent = data.error || 'Неверный код'; status.className = 'text-xs text-red-400';
@@ -810,6 +901,171 @@ $('promoApply').addEventListener('click', async () => {
   } catch(e) { status.textContent = 'Ошибка сети'; status.className = 'text-xs text-red-400'; }
   updateCartUI();
 });
+
+// Заказ: сбор корзины в структурированный текст и отправка в Telegram магазина
+const escHtml = (s) => String(s ?? '').replace(/[&<>]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;' }[c]));
+
+const orderTotals = () => {
+  const items = getSelectedCartItems().map(({ id, quantity }) => {
+    const p = state.products.find(x => x.id === id);
+    const price = Number(p?.price) || 0;
+    return { id, title: p?.title || 'Товар', weight: p?.weight_or_volume || '', price, quantity, sum: price * quantity };
+  }).filter(i => i.quantity > 0);
+  const subtotal = items.reduce((s, i) => s + i.sum, 0);
+  const percent = state.promo ? (Number(state.promo.discount_percent) || 0) : 0;
+  const discount = subtotal * percent / 100;
+  const shop = state.shop || {};
+  let delivery = 0;
+  if (state.deliveryType === 'delivery') {
+    const freeFrom = Number(shop.free_delivery_from) || 0;
+    delivery = (freeFrom && subtotal >= freeFrom) ? 0 : (Number(shop.delivery_fee) || 0);
+  }
+  const total = Math.max(0, subtotal - discount + delivery);
+  return { items, subtotal, discount, delivery, total, percent };
+};
+
+const buildOrderText = (o, html = true) => {
+  const t = (s) => html ? escHtml(s) : String(s ?? '');
+  const b = (s) => html ? `<b>${escHtml(s)}</b>` : String(s ?? '');
+  const line = '━━━━━━━━━━━━━━━━━━━━';
+  const L = [];
+  L.push(`🛍 ${b('НОВЫЙ ЗАКАЗ')}${o.id ? ' #' + t(o.id) : ''}`);
+  L.push(`🏪 ${t(o.shopName)}`);
+  L.push(`🕒 ${t(o.date)}`);
+  L.push(line);
+  L.push(`👤 ${b('ПОКУПАТЕЛЬ')}`);
+  L.push(`Имя: ${t(o.name)}`);
+  L.push(`Телефон: ${t(o.phone)}`);
+  if (o.tg) L.push(`Telegram: ${t(o.tg)}`);
+  L.push(line);
+  L.push(o.deliveryType === 'delivery' ? `🚚 ${b('ДОСТАВКА')}` : `🏪 ${b('САМОВЫВОЗ')}`);
+  if (o.deliveryType === 'delivery') L.push(`Адрес: ${t(o.address)}`);
+  else L.push(`Точка: ${t(o.shopAddress || o.address || 'адрес магазина')}`);
+  L.push(line);
+  L.push(`🧾 ${b('СОСТАВ ЗАКАЗА')}`);
+  o.items.forEach((i, n) => {
+    L.push(`${n + 1}. ${t(i.title)}${i.weight ? ' · ' + t(i.weight) : ''}`);
+    L.push(`   ${i.quantity} × ${fmt(i.price)} = ${b(fmt(i.sum))}`);
+  });
+  L.push(line);
+  L.push(`💰 ${b('РАСЧЁТ')}`);
+  L.push(`Товары (${o.items.reduce((s, i) => s + i.quantity, 0)} шт.): ${t(fmt(o.subtotal))}`);
+  if (o.promo) L.push(`🎟 Промокод ${t(o.promo)}${o.percent ? ' (−' + t(o.percent) + '%)' : ''}: −${t(fmt(o.discount))}`);
+  L.push(`Доставка: ${o.deliveryType === 'pickup' ? 'самовывоз (0 ₽)' : (o.delivery ? t(fmt(o.delivery)) : 'бесплатно')}`);
+  L.push(`✅ ${b('К ОПЛАТЕ: ' + fmt(o.total))}`);
+  if (o.comment) {
+    L.push(line);
+    L.push(`💬 ${b('КОММЕНТАРИЙ')}`);
+    L.push(t(o.comment));
+  }
+  return L.join('\n');
+};
+
+const splitForTelegram = (text, limit = 3800) => {
+  if (text.length <= limit) return [text];
+  const out = []; let cur = '';
+  text.split('\n').forEach(ln => {
+    if ((cur + '\n' + ln).length > limit) { if (cur) out.push(cur); cur = ln; }
+    else cur = cur ? cur + '\n' + ln : ln;
+  });
+  if (cur) out.push(cur);
+  return out;
+};
+
+const loadTgConfig = async () => {
+  const shop = state.shop || {};
+  let token = String(shop.tg_bot_token || '').trim();
+  let chatId = String(shop.admin_tg_chat_id || '').trim();
+  if (!token) token = String(localStorage.getItem('tg_bot_token_' + shop.id) || '').trim();
+  if (!token && shop.id) {
+    try {
+      const r = await fetchT(`${SUPABASE_URL}/storage/v1/object/public/media/tg_config_${shop.id}.json?t=${Date.now()}`, { cache: 'no-store' }, 8000);
+      if (r.ok) {
+        const c = await r.json();
+        token = String(c.bot_token || '').trim();
+        if (!chatId) chatId = String(c.chat_id || '').trim();
+      }
+    } catch(e){}
+  }
+  state.tgConfig = { token, chatId };
+};
+
+const sendOrderToTelegram = async (text) => {
+  const token = state.tgConfig?.token;
+  const chatId = state.tgConfig?.chatId;
+  if (!token || !chatId) return { ok: false, reason: 'no-config' };
+  const plain = text.replace(/<\/?b>/g, '');
+  const chunks = splitForTelegram(text);
+  for (let i = 0; i < chunks.length; i++) {
+    const send = async (body) => {
+      const r = await fetchT(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', body }, 15000);
+      return await r.json();
+    };
+    try {
+      let d = await send(new URLSearchParams({ chat_id: chatId, text: chunks[i], parse_mode: 'HTML', disable_web_page_preview: 'true' }));
+      if (!d.ok && /entities|parse/i.test(d.description || '')) {
+        d = await send(new URLSearchParams({ chat_id: chatId, text: splitForTelegram(plain)[i] || plain }));
+      }
+      if (!d.ok) return { ok: false, reason: d.description || 'telegram' };
+    } catch(e) { return { ok: false, reason: 'network' }; }
+  }
+  return { ok: true };
+};
+
+const recordOrder = async (payload, totals, customer) => {
+  try {
+    const r = await fetchT(`${WORKER_URL}/api/order`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }, 12000);
+    const d = await r.json();
+    if (d && d.success) return { id: d.orderId || d.order_id || d.order?.id || null };
+  } catch(e){}
+  try {
+    const row = {
+      shop_id: state.shop.id,
+      customer_name: customer.name,
+      customer_phone: customer.phone,
+      delivery_type: state.deliveryType,
+      address: state.deliveryType === 'delivery' ? customer.address : (state.shop.address || 'Самовывоз'),
+      comment: customer.comment || null,
+      promocode_used: state.promo?.code || null,
+      total_price: Math.round(totals.total),
+      items_json: JSON.stringify(totals.items.map(i => ({ id: i.id, title: i.title, price: i.price, quantity: i.quantity, qty: i.quantity, sum: i.sum }))),
+      status: 'new',
+      tg_user_id: state.tgId || null,
+      client_uid: state.clientUid || null,
+      tg_username: tg?.initDataUnsafe?.user?.username || null
+    };
+    const r = await fetchT(`${SUPABASE_URL}/rest/v1/orders`, {
+      method: 'POST',
+      headers: { ...sbHeaders, 'Content-Type': 'application/json', 'Prefer': 'return=representation' },
+      body: JSON.stringify(row)
+    }, 12000);
+    if (r.ok) { const d = await r.json(); return { id: Array.isArray(d) && d[0] ? d[0].id : null }; }
+  } catch(e){}
+  return { id: null };
+};
+
+const copyOrderText = (txt) => {
+  try { if (navigator.clipboard?.writeText) { navigator.clipboard.writeText(txt); return true; } } catch(e){}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    return true;
+  } catch(e) { return false; }
+};
+
+const openManagerChatWithOrder = () => {
+  const txt = state.lastOrderText || '';
+  copyOrderText(txt);
+  const contact = String(state.shop?.tg_contact || '').replace('@', '').trim();
+  const url = contact ? `https://t.me/${contact}` : `https://t.me/share/url?url=&text=${encodeURIComponent(txt)}`;
+  try { if (tg?.openTelegramLink && contact) tg.openTelegramLink(url); else window.open(url, '_blank', 'noopener'); }
+  catch(e) { window.open(url, '_blank', 'noopener'); }
+  showToast('Текст заказа скопирован');
+};
 
 // Checkout
 $('checkoutBtn').addEventListener('click', async () => {
@@ -822,40 +1078,89 @@ $('checkoutBtn').addEventListener('click', async () => {
     hapticNotify('error'); alert('Заполните обязательные поля'); return;
   }
   const btn = $('checkoutBtn'); btn.disabled = true; btn.textContent = 'Отправка...';
-  const items = selectedItems.map(({ id, quantity }) => ({ id, quantity }));
+
+  const totals = orderTotals();
+  const customer = { name, phone, deliveryType: state.deliveryType, address, comment };
+  const items = totals.items.map(({ id, quantity }) => ({ id, quantity }));
+  const payload = {
+    shopSlug: getSlug(),
+    shopId: state.shop?.id || null,
+    initData: tg?.initData || '',
+    items,
+    customer,
+    promocode: state.promo?.code || null,
+    tgUserId: state.tgId || null,
+    clientUid: state.clientUid || null
+  };
+
+  let sent = { ok: false, reason: 'unknown' };
   try {
-    const res = await fetch(`${WORKER_URL}/api/order`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ 
-        shopSlug: getSlug(), 
-        initData: tg?.initData || '', 
-        items, 
-        customer: { name, phone, deliveryType: state.deliveryType, address, comment }, 
-        promocode: state.promo?.code || null,
-        tgUserId: state.tgId || null,
-        clientUid: state.clientUid || null
-      })
-    });
-    const data = await res.json();
-    if (data.success) {
-      hapticNotify('success'); playSuccess();
-      state.cart = state.cart.filter(i => !i.selected);
-      saveCart();
-      state.promo = null;
-      $('promoInput').value = ''; $('promoStatus').textContent = '';
-      $('custName').value = ''; $('custPhone').value = ''; $('custAddress').value = ''; $('custComment').value = '';
-      closeCart(); updateCartUI(); renderProducts();
-      $('successModalBg').classList.remove('hidden');
-      requestAnimationFrame(() => $('successModal').classList.add('open'));
-      
-      state.orderCount += 1;
-      checkWheelEligibility();
-    } else {
-      hapticNotify('error'); alert('Ошибка: ' + (data.error || 'Не удалось оформить'));
-    }
-  } catch(e) { hapticNotify('error'); alert('Ошибка сети'); }
-  finally { btn.disabled = false; btn.textContent = 'Оформить заказ'; }
+    const recorded = await recordOrder(payload, totals, customer);
+    const u = tg?.initDataUnsafe?.user;
+    const order = {
+      id: recorded.id,
+      shopName: state.shop?.name || 'Магазин',
+      shopAddress: state.shop?.address || '',
+      date: new Date().toLocaleString('ru-RU'),
+      name, phone,
+      tg: u ? (u.username ? '@' + u.username + (u.id ? ' (id ' + u.id + ')' : '') : [u.first_name, u.last_name].filter(Boolean).join(' ') + (u.id ? ' (id ' + u.id + ')' : '')) : '',
+      deliveryType: state.deliveryType,
+      address, comment,
+      items: totals.items,
+      promo: state.promo?.code || '',
+      percent: totals.percent,
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      delivery: totals.delivery,
+      total: totals.total
+    };
+    const text = buildOrderText(order, true);
+    state.lastOrderText = buildOrderText(order, false);
+    payload.orderText = state.lastOrderText;
+    sent = await sendOrderToTelegram(text);
+  } catch(e) { sent = { ok: false, reason: 'exception' }; }
+
+  hapticNotify('success');
+  state.cart = state.cart.filter(i => !i.selected);
+  saveCart();
+  state.promo = null;
+  $('promoInput').value = ''; $('promoStatus').textContent = '';
+  $('custName').value = ''; $('custPhone').value = ''; $('custAddress').value = ''; $('custComment').value = '';
+  closeCart(); updateCartUI(); renderProducts();
+
+  const fallback = $('successFallback');
+  if (sent.ok) {
+    fallback.classList.add('hidden');
+    showToast('Заказ отправлен в Telegram');
+  } else {
+    $('successFallbackText').textContent = sent.reason === 'no-config'
+      ? 'Заказ сохранён. Отправьте его менеджеру одной кнопкой.'
+      : 'Не удалось отправить автоматически. Текст заказа готов — отправьте одной кнопкой.';
+    fallback.classList.remove('hidden');
+  }
+  $('successModalBg').classList.remove('hidden');
+  requestAnimationFrame(() => $('successModal').classList.add('open'));
+
+  state.orderCount += 1;
+  checkWheelEligibility();
+
+  btn.disabled = false; btn.textContent = 'Оформить заказ';
 });
+
+$('successSendTg').addEventListener('click', async () => {
+  const b = $('successSendTg');
+  b.disabled = true; b.textContent = 'Отправка...';
+  const again = await sendOrderToTelegram(buildOrderTextFromPlain(state.lastOrderText));
+  b.disabled = false; b.textContent = 'Отправить в Telegram';
+  if (again.ok) {
+    $('successFallback').classList.add('hidden');
+    showToast('Заказ отправлен в Telegram');
+  } else {
+    openManagerChatWithOrder();
+  }
+});
+
+const buildOrderTextFromPlain = (plain) => escHtml(plain || '');
 
 $('successClose').addEventListener('click', () => {
   $('successModal').classList.remove('open');
@@ -907,7 +1212,7 @@ const total = o.total_price || 0;
           <div class="text-xs text-[var(--text-dim)] space-y-1">
             ${items.slice(0, 3).map(i => {
               const p = state.products.find(x => x.id === i.id);
-              return `<div>${p ? p.title : 'Товар'} × ${i.quantity}</div>`;
+              return `<div>${p ? p.title : (i.title || 'Товар')} × ${i.quantity || i.qty || 1}</div>`;
             }).join('')}
             ${items.length > 3 ? `<div>и ещё ${items.length - 3}...</div>` : ''}
           </div>
@@ -950,7 +1255,7 @@ const closeProfile = () => {
   setTimeout(() => $('sheetBackdrop').classList.add('hidden'), 300);
 };
 
-$('profileBtn').addEventListener('click', () => { haptic('light'); playClick(); openProfile(); });
+$('profileBtn').addEventListener('click', () => { haptic('light'); openProfile(); });
 $('profileClose').addEventListener('click', closeProfile);
 
 // Wheel
@@ -1029,7 +1334,7 @@ const wheelLoop = () => {
     const step = (Math.PI * 2) / w.sectors.length;
     const normalized = ((-Math.PI / 2 - w.angle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
     const currentSeg = Math.floor(normalized / step);
-    if (currentSeg !== w.lastSeg) { w.lastSeg = currentSeg; playTick(); haptic('light'); }
+    if (currentSeg !== w.lastSeg) { w.lastSeg = currentSeg; haptic('light'); }
     if (w.velocity < 0.001) { w.spinning = false; w.velocity = 0; onWheelStop(); }
   }
   w.particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.015; });
@@ -1054,7 +1359,7 @@ const onWheelStop = () => {
     w.particles.push({ x: cx, y: cy, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed-2, size: 2+Math.random()*3, color: segs[Math.floor(Math.random()*segs.length)].color, life: 1 });
   }
   $('wheelPromoCode').textContent = seg.code;
-  hapticNotify('success'); playSuccess();
+  hapticNotify('success');
   setTimeout(() => {
     $('wheelSpin').classList.add('hidden'); $('wheelResult').classList.remove('hidden');
     $('wheelResult').dataset.code = seg.code;
@@ -1079,19 +1384,11 @@ const closeWheel = () => {
   setTimeout(() => $('wheelModalBg').classList.add('hidden'), 250);
 };
 
-$('wheelBtn').addEventListener('click', () => { haptic('medium'); playClick(); openWheel(); });
+$('wheelBtn').addEventListener('click', () => { haptic('medium'); openWheel(); });
 $('wheelClose').addEventListener('click', closeWheel);
 $('wheelModalBg').addEventListener('click', (e) => { if (e.target === $('wheelModalBg')) closeWheel(); });
 $('wheelSpin').addEventListener('click', spinWheel);
 $('wheelUse').addEventListener('click', useWheelPrize);
-
-$('soundBtn').addEventListener('click', () => {
-  state.soundOn = !state.soundOn;
-  $('soundIcon').innerHTML = state.soundOn 
-    ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
-    : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>';
-  haptic('light');
-});
 
 // Init
 document.addEventListener('DOMContentLoaded', async () => {
@@ -1110,6 +1407,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     
     applyTheme(state.shop);
+    loadTgConfig();
     
     let orderCount = 0;
     if (state.tgId || state.clientUid) {
@@ -1145,8 +1443,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (e) {
     $('productsContainer').innerHTML = `<div class="text-center py-16 text-red-400">Ошибка загрузки: ${e.message}</div>`;
   }
-  
-  document.addEventListener('click', () => { getAudio()?.resume?.(); }, { once: true });
 });
 </script>
 <style id="vitrina-fix-css">
@@ -1158,7 +1454,10 @@ header.glass-strong { background: var(--bg) !important; }
 #deliveryProgressBlock > div:last-child { background: #e5e7eb !important; }
 #progressBar { background: #111827 !important; }
 #cartSheet .delivery-opt.is-picked { background: #111827 !important; color: #ffffff !important; border-color: #111827 !important; }
-#bgVideoLayer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -10 !important; pointer-events: none; }
+#promoInput { min-width: 0 !important; flex: 1 1 0% !important; }
+#promoApply { flex: 0 0 auto !important; white-space: nowrap !important; }
+#bgVideoLayer { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -10 !important; pointer-events: none; opacity: 0; transition: opacity .5s ease; }
+#bgVideoLayer.is-ready { opacity: 1; }
 html:has(body.has-bg-video), body.has-bg-video { background: transparent !important; }
 header.glass-strong, main#productsContainer { position: relative; z-index: 1; }
 body.has-bg-video header.glass-strong { background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 80%, transparent 100%) !important; backdrop-filter: blur(28px) saturate(180%) !important; -webkit-backdrop-filter: blur(28px) saturate(180%) !important; border-bottom: 1px solid rgba(255,255,255,0.1) !important; }
@@ -1180,54 +1479,8 @@ const syncDeliveryBtns = () => {
 syncDeliveryBtns();
 document.querySelectorAll('#cartSheet .delivery-opt').forEach(b => b.addEventListener('click', syncDeliveryBtns));
 
-const ensureBgVideo = () => {
-  const url = state.shop?.bg_video_url;
-  let vid = document.getElementById('bgVideoLayer');
-  const oldWrap = document.getElementById('bgVidWrap');
-  if (oldWrap) oldWrap.remove();
-
-  if (url) {
-    if (!vid) {
-      vid = document.createElement('video');
-      vid.id = 'bgVideoLayer';
-      /* ── все флаги ДО добавления в DOM ── */
-      vid.muted = true;
-      vid.defaultMuted = true;
-      vid.playsInline = true;
-      vid.autoplay = true;
-      vid.loop = true;
-      vid.setAttribute('muted', '');
-      vid.setAttribute('playsinline', '');
-      vid.setAttribute('autoplay', '');
-      vid.setAttribute('loop', '');
-      /* скрываем нативные контролы и убираем pointer-events */
-      vid.removeAttribute('controls');
-      vid.style.pointerEvents = 'none';
-      document.body.prepend(vid);
-    }
-    if (vid.getAttribute('src') !== url) {
-      vid.setAttribute('src', url);
-      vid.load();
-    }
-    vid.play().catch(() => {});
-    document.body.classList.add('has-bg-video');
-
-    /* ── резервный запуск на любой жест / смену видимости ── */
-    const tryPlay = () => { if (vid && vid.paused) vid.play().catch(() => {}); };
-    ['touchstart', 'pointerdown', 'scroll'].forEach(ev =>
-      document.addEventListener(ev, tryPlay, { once: true, passive: true })
-    );
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) tryPlay();
-    });
-  } else {
-    if (vid) vid.remove();
-    document.body.classList.remove('has-bg-video');
-  }
-};
-
-setInterval(ensureBgVideo, 500);
-
+const ensureBgVideo = () => { setupBgVideo(state.shop?.bg_video_url); };
+ensureBgVideo();
 </script>
 </body>
 </html>
